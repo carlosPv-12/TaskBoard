@@ -1,0 +1,22 @@
+.content {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 10px;
+  width: min(420px, 82vw);
+  padding-top: 8px !important;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.help {
+  margin: 0;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.delete {
+  margin-right: auto;
+  color: var(--mat-sys-error);
+}

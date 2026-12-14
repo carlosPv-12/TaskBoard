@@ -23,6 +23,8 @@ public class AppDbContext : DbContext
     public DbSet<WorkoutSessionRoutine> WorkoutSessionRoutines { get; set; }
     public DbSet<RefreshToken> RefreshTokens { get; set; }
     public DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
+    public DbSet<UserProfile> UserProfiles { get; set; }
+    public DbSet<BodyMeasurement> BodyMeasurements { get; set; }
 
    protected override void OnModelCreating(ModelBuilder modelBuilder)
 {
@@ -43,6 +45,31 @@ public class AppDbContext : DbContext
         entity.HasOne(r => r.User)
             .WithMany()
             .HasForeignKey(r => r.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+    });
+
+    modelBuilder.Entity<UserProfile>(entity =>
+    {
+        entity.HasIndex(p => p.UserId).IsUnique(); // un perfil por usuario
+        entity.Property(p => p.HeightCm).HasPrecision(5, 1);
+        entity.HasOne(p => p.User)
+            .WithMany()
+            .HasForeignKey(p => p.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+    });
+
+    modelBuilder.Entity<BodyMeasurement>(entity =>
+    {
+        entity.HasIndex(m => new { m.UserId, m.Date }).IsUnique(); // una medición por día
+        entity.Property(m => m.WeightKg).HasPrecision(5, 2);
+        entity.Property(m => m.WaistCm).HasPrecision(5, 1);
+        entity.Property(m => m.NeckCm).HasPrecision(5, 1);
+        entity.Property(m => m.HipCm).HasPrecision(5, 1);
+        entity.Property(m => m.BodyFatPct).HasPrecision(4, 1);
+        entity.Property(m => m.Notes).HasMaxLength(500);
+        entity.HasOne(m => m.User)
+            .WithMany()
+            .HasForeignKey(m => m.UserId)
             .OnDelete(DeleteBehavior.Cascade);
     });
 
