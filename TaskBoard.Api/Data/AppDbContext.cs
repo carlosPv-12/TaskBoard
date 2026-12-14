@@ -73,6 +73,12 @@ public class AppDbContext : DbContext
             .OnDelete(DeleteBehavior.Cascade);
     });
 
+    modelBuilder.Entity<Exercise>(entity =>
+    {
+        entity.Property(e => e.BodyweightFactor).HasPrecision(4, 2);
+        entity.Property(e => e.SecondaryMuscleGroups).HasMaxLength(200);
+    });
+
     modelBuilder.Entity<Exercise>()
         .HasOne<User>()
         .WithMany()

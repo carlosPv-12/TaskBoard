@@ -90,7 +90,7 @@ export class SessionDetailComponent {
     return {
       exercises: exercises.length,
       sets: sets.length,
-      volume: sets.reduce((sum, s) => sum + (s.weight ?? 0) * (s.reps ?? 0), 0),
+      volume: sets.reduce((sum, s) => sum + s.volumeKg, 0),
       seconds: sets.reduce((sum, s) => sum + (s.durationSeconds ?? 0), 0)
     };
   });

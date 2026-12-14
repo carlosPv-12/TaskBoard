@@ -5,6 +5,7 @@ using TaskBoard.Api.Data;
 using TaskBoard.Api.Dtos;
 using TaskBoard.Api.Extensions;
 using TaskBoard.Api.Models;
+using TaskBoard.Api.Services;
 
 namespace TaskBoard.Api.Controllers;
 
@@ -42,7 +43,7 @@ public class WorkoutSessionsController : ControllerBase
     {
         var session = await LoadFullSessionAsync(id, User.GetUserId());
 
-        return session is null ? NotFound() : Ok(MapToDto(session, includeExercises: true));
+        return session is null ? NotFound() : Ok(await DetailAsync(session));
     }
 
     // POST /api/workoutsessions -> crea el entreno; si lleva RoutineId, carga los ejercicios de esa rutina
@@ -75,7 +76,7 @@ public class WorkoutSessionsController : ControllerBase
 
         var created = await LoadFullSessionAsync(session.Id, userId);
 
-        return CreatedAtAction(nameof(GetById), new { id = session.Id }, MapToDto(created!, includeExercises: true));
+        return CreatedAtAction(nameof(GetById), new { id = session.Id }, await DetailAsync(created!));
     }
 
     // POST /api/workoutsessions/5/routines -> añade otra rutina al entreno: sus ejercicios se suman al final
@@ -111,7 +112,7 @@ public class WorkoutSessionsController : ControllerBase
 
         var updated = await LoadFullSessionAsync(sessionId, userId);
 
-        return Ok(MapToDto(updated!, includeExercises: true));
+        return Ok(await DetailAsync(updated!));
     }
 
     // POST /api/workoutsessions/5/exercises -> añade un ejercicio suelto (entreno libre o extra fuera de la rutina)
@@ -159,6 +160,9 @@ public class WorkoutSessionsController : ControllerBase
             ExerciseName = exercise.Name,
             ExerciseType = exercise.Type,
             Order = sessionExercise.Order,
+            LoadMode = exercise.LoadMode,
+            BodyweightFactor = exercise.BodyweightFactor,
+            IsUnilateral = exercise.IsUnilateral,
             Sets = new List<WorkoutSetDto>()
         });
     }
@@ -183,8 +187,9 @@ public class WorkoutSessionsController : ControllerBase
             return NotFound();
         }
 
-        var type = sessionExercise.Exercise!.Type;
-        var validationError = ValidateSet(type, dto);
+        var exercise = sessionExercise.Exercise!;
+        var type = exercise.Type;
+        var validationError = ValidateSet(exercise, dto);
 
         if (validationError is not null)
         {
@@ -199,8 +204,10 @@ public class WorkoutSessionsController : ControllerBase
         {
             SessionExerciseId = sessionExerciseId,
             SetNumber = nextSetNumber,
-            // En fuerza, sin peso = peso corporal (0); en tiempo, el peso es opcional de verdad (null)
-            Weight = type == ExerciseType.Strength ? dto.Weight ?? 0 : dto.Weight,
+            // En fuerza, sin peso = 0; en tiempo es opcional de verdad y en "solo repeticiones" no existe
+            Weight = type == ExerciseType.Time ? dto.Weight
+                : exercise.LoadMode == LoadMode.RepsOnly ? null
+                : dto.Weight ?? 0,
             Reps = dto.Reps,
             DurationSeconds = dto.DurationSeconds,
             DistanceKm = dto.DistanceKm
@@ -209,7 +216,9 @@ public class WorkoutSessionsController : ControllerBase
         _context.WorkoutSets.Add(set);
         await _context.SaveChangesAsync();
 
-        return Ok(MapSet(set));
+        var timeline = await BodyWeightTimeline.ForUserAsync(_context, userId);
+
+        return Ok(MapSet(set, exercise, timeline.On(sessionExercise.WorkoutSession!.Date)));
     }
 
     // GET /api/workoutsessions/progress/3 -> histórico de un ejercicio para la gráfica (un punto por día)
@@ -241,14 +250,21 @@ public class WorkoutSessionsController : ControllerBase
             .ToListAsync();
 
         var isTime = exercise.Type == ExerciseType.Time;
+        var timeline = await BodyWeightTimeline.ForUserAsync(_context, userId);
+
+        // En los ejercicios de tiempo el peso es un extra, sin fórmulas
+        decimal? Load(DateOnly date, decimal? weight) => isTime
+            ? weight
+            : LoadCalculator.EffectiveLoad(
+                exercise.LoadMode, exercise.IsUnilateral, exercise.BodyweightFactor, weight, timeline.On(date));
 
         var progress = data
             .GroupBy(x => x.Date)
             .Select(g => new ExerciseProgressPointDto
             {
                 Date = g.Key,
-                MaxWeight = g.Max(x => x.Weight ?? 0),
-                TotalVolume = g.Sum(x => (x.Weight ?? 0) * (x.Reps ?? 0)),
+                MaxWeight = g.Max(x => Load(x.Date, x.Weight) ?? 0),
+                TotalVolume = g.Sum(x => LoadCalculator.Volume(Load(x.Date, x.Weight), x.Reps, exercise.IsUnilateral)),
                 MaxDurationSeconds = isTime ? g.Max(x => x.DurationSeconds ?? 0) : null,
                 TotalDurationSeconds = isTime ? g.Sum(x => x.DurationSeconds ?? 0) : null,
                 TotalDistanceKm = isTime ? g.Sum(x => x.DistanceKm ?? 0) : null
@@ -372,6 +388,14 @@ public class WorkoutSessionsController : ControllerBase
             .AsSplitQuery() // varias consultas pequeñas en vez de un JOIN que multiplica filas
             .FirstOrDefaultAsync();
 
+    /// <summary>Detalle del entreno con la carga efectiva de cada serie ya calculada.</summary>
+    private async Task<WorkoutSessionDto> DetailAsync(WorkoutSession session)
+    {
+        var timeline = await BodyWeightTimeline.ForUserAsync(_context, session.UserId);
+
+        return MapToDto(session, includeExercises: true, timeline.On(session.Date));
+    }
+
     private Task<Routine?> FindOwnedRoutineAsync(int routineId, int userId) =>
         _context.Routines
             .Include(r => r.RoutineExercises)
@@ -405,8 +429,10 @@ public class WorkoutSessionsController : ControllerBase
     }
 
     /// <summary>Qué campos exige cada tipo de ejercicio. Devuelve el mensaje de error o null si es válida.</summary>
-    private static string? ValidateSet(ExerciseType type, CreateWorkoutSetDto dto) => type switch
+    private static string? ValidateSet(Exercise exercise, CreateWorkoutSetDto dto) => exercise.Type switch
     {
+        _ when dto.Weight < 0 && (exercise.Type != ExerciseType.Strength || exercise.LoadMode != LoadMode.Bodyweight) =>
+            "El peso solo puede ser negativo en ejercicios de peso corporal (asistencia).",
         ExerciseType.Strength when dto.Reps is null =>
             "Indica las repeticiones de la serie.",
         ExerciseType.Strength when dto.DurationSeconds is not null || dto.DistanceKm is not null =>
@@ -418,8 +444,14 @@ public class WorkoutSessionsController : ControllerBase
         _ => null
     };
 
-    private static WorkoutSetDto MapSet(WorkoutSet set) => new()
+    private static WorkoutSetDto MapSet(WorkoutSet set, Exercise? exercise, decimal? bodyWeightKg) => new()
     {
+        EffectiveLoadKg = exercise is { Type: ExerciseType.Strength }
+            ? LoadCalculator.EffectiveLoad(exercise, set, bodyWeightKg)
+            : null,
+        VolumeKg = exercise is { Type: ExerciseType.Strength }
+            ? LoadCalculator.Volume(exercise, set, bodyWeightKg)
+            : 0,
         Id = set.Id,
         SetNumber = set.SetNumber,
         Weight = set.Weight,
@@ -428,7 +460,8 @@ public class WorkoutSessionsController : ControllerBase
         DistanceKm = set.DistanceKm
     };
 
-    private static WorkoutSessionDto MapToDto(WorkoutSession session, bool includeExercises)
+    private static WorkoutSessionDto MapToDto(
+        WorkoutSession session, bool includeExercises, decimal? bodyWeightKg = null)
     {
         var routines = session.SessionRoutines
             .Where(sr => sr.Routine is not null)
@@ -444,6 +477,7 @@ public class WorkoutSessionsController : ControllerBase
             RoutineId = routines.FirstOrDefault()?.Id,
             RoutineName = routines.Count == 0 ? null : string.Join(" + ", routines.Select(r => r.Name)),
             DurationMinutes = session.DurationMinutes,
+            BodyWeightKg = bodyWeightKg,
             Exercises = includeExercises
                 ? session.SessionExercises
                     .OrderBy(se => se.Order)
@@ -454,7 +488,14 @@ public class WorkoutSessionsController : ControllerBase
                         ExerciseName = se.Exercise?.Name ?? string.Empty,
                         ExerciseType = se.Exercise?.Type ?? ExerciseType.Strength,
                         Order = se.Order,
-                        Sets = se.Sets.OrderBy(s => s.SetNumber).Select(MapSet).ToList()
+                        LoadMode = se.Exercise?.LoadMode ?? LoadMode.External,
+                        BodyweightFactor = se.Exercise?.BodyweightFactor,
+                        IsUnilateral = se.Exercise?.IsUnilateral ?? false,
+                        Sets = se.Sets
+                            .OrderBy(s => s.SetNumber)
+                            .Select(s => MapSet(s, se.Exercise, bodyWeightKg))
+                            .ToList()
+
                     })
                     .ToList()
                 : new List<SessionExerciseDto>()

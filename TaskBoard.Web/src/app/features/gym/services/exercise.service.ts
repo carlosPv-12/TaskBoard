@@ -2,7 +2,12 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
-import { CreateExerciseRequest, Exercise, UpdateExerciseRequest } from '../models/exercise.models';
+import {
+  CreateExerciseRequest,
+  Exercise,
+  ExerciseClassification,
+  UpdateExerciseRequest
+} from '../models/exercise.models';
 
 @Injectable({ providedIn: 'root' })
 export class ExerciseService {
@@ -11,6 +16,11 @@ export class ExerciseService {
 
   getAll(): Observable<Exercise[]> {
     return this.http.get<Exercise[]>(this.baseUrl);
+  }
+
+  /** Con dryRun = true solo devuelve lo que cambiaría. */
+  autoClassify(dryRun: boolean): Observable<ExerciseClassification[]> {
+    return this.http.post<ExerciseClassification[]>(`${this.baseUrl}/auto-classify`, null, { params: { dryRun } });
   }
 
   create(request: CreateExerciseRequest): Observable<Exercise> {

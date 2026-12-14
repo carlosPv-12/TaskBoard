@@ -143,7 +143,14 @@
   color: var(--mat-sys-error);
 }
 
+.load-hint {
+  margin: -4px 0 0;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
 .danger,
+
 .danger mat-icon {
   color: var(--mat-sys-error);
 }

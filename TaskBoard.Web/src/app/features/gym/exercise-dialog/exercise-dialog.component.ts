@@ -3,11 +3,21 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { normalizeText } from '../../../shared/utils/normalize-text';
-import { Exercise, ExerciseType, MUSCLE_GROUPS, UpdateExerciseRequest } from '../models/exercise.models';
+import {
+  Exercise,
+  ExerciseType,
+  LOAD_MODES,
+  LoadMode,
+  MUSCLE_GROUPS,
+  UpdateExerciseRequest
+} from '../models/exercise.models';
 
 export interface ExerciseDialogData {
   exercise: Exercise;
@@ -22,6 +32,9 @@ export interface ExerciseDialogData {
     MatDialogModule,
     MatButtonModule,
     MatButtonToggleModule,
+    MatChipsModule,
+    MatIconModule,
+    MatSlideToggleModule,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule
@@ -41,7 +54,13 @@ export class ExerciseDialogComponent {
     ? MUSCLE_GROUPS
     : [this.data.exercise.muscleGroup, ...MUSCLE_GROUPS];
 
+  protected readonly loadModes = LOAD_MODES;
+
   readonly form = this.fb.nonNullable.group({
+    loadMode: [this.data.exercise.loadMode as LoadMode],
+    bodyweightFactor: [this.data.exercise.bodyweightFactor ?? 1, [Validators.min(0), Validators.max(1.2)]],
+    isUnilateral: [this.data.exercise.isUnilateral],
+    secondaryMuscleGroups: [this.data.exercise.secondaryMuscleGroups],
     name: [this.data.exercise.name, [Validators.required, Validators.minLength(2)]],
     muscleGroup: [this.data.exercise.muscleGroup, Validators.required],
     type: [this.data.exercise.type as ExerciseType]
@@ -65,7 +84,14 @@ export class ExerciseDialogComponent {
     this.dialogRef.close({
       name,
       muscleGroup: this.form.controls.muscleGroup.value,
-      type: this.form.controls.type.value
+      type: this.form.controls.type.value,
+      loadMode: this.form.controls.loadMode.value,
+      bodyweightFactor:
+        this.form.controls.loadMode.value === 'Bodyweight' ? this.form.controls.bodyweightFactor.value : null,
+      isUnilateral: this.form.controls.isUnilateral.value,
+      secondaryMuscleGroups: this.form.controls.secondaryMuscleGroups.value.filter(
+        group => group !== this.form.controls.muscleGroup.value
+      )
     });
   }
 }

@@ -85,6 +85,7 @@
       <app-session-exercise-card
         [item]="item"
         [position]="i + 1"
+        [bodyWeightKg]="s.bodyWeightKg"
         [busy]="busyIds().has(item.id)"
         (addSet)="addSet(item, $event)"
         (deleteSet)="deleteSet(item, $event)"

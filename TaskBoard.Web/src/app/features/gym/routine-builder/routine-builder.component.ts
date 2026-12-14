@@ -73,7 +73,11 @@ export class RoutineBuilderComponent {
                 id: item.exerciseId,
                 name: item.exerciseName,
                 muscleGroup: '',
-                type: item.exerciseType
+                type: item.exerciseType,
+                loadMode: 'External' as const,
+                bodyweightFactor: null,
+                isUnilateral: false,
+                secondaryMuscleGroups: []
               }
           )
         );

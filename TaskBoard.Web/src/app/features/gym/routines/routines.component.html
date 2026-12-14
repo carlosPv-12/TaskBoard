@@ -13,6 +13,12 @@
       <header class="panel-header">
         <h2>Ejercicios</h2>
         <p>{{ exercises().length }} en el catálogo · pulsa uno para editarlo o eliminarlo</p>
+        @if (exercises().length > 0) {
+          <button mat-stroked-button type="button" (click)="classify()">
+            <mat-icon>auto_fix_high</mat-icon>
+            Clasificar cómo se cargan
+          </button>
+        }
       </header>
 
       <form class="exercise-form" [formGroup]="exerciseForm" (ngSubmit)="createExercise()">

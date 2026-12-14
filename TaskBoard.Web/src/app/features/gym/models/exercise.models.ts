@@ -1,17 +1,46 @@
 /** Fuerza = peso × repeticiones. Tiempo = duración (+ distancia y peso opcionales). */
 export type ExerciseType = 'Strength' | 'Time';
 
+/** Cómo se convierte lo que apuntas en carga efectiva (lo calcula el servidor). */
+export type LoadMode = 'External' | 'PerHand' | 'Bodyweight' | 'RepsOnly';
+
+export const LOAD_MODES: { value: LoadMode; label: string; icon: string }[] = [
+  { value: 'External', label: 'Barra o máquina', icon: 'fitness_center' },
+  { value: 'PerHand', label: 'Mancuernas', icon: 'exercise' },
+  { value: 'Bodyweight', label: 'Peso corporal', icon: 'accessibility_new' },
+  { value: 'RepsOnly', label: 'Solo repeticiones', icon: 'repeat' }
+];
+
 export interface Exercise {
   id: number;
   name: string;
   muscleGroup: string;
   type: ExerciseType;
+  loadMode: LoadMode;
+  bodyweightFactor: number | null;
+  isUnilateral: boolean;
+  secondaryMuscleGroups: string[];
 }
 
 export interface CreateExerciseRequest {
   name: string;
   muscleGroup: string;
   type: ExerciseType;
+  // Si no se envían, el servidor no los toca
+  loadMode?: LoadMode;
+  bodyweightFactor?: number | null;
+  isUnilateral?: boolean;
+  secondaryMuscleGroups?: string[];
+}
+
+/** Cambio propuesto por la clasificación automática. */
+export interface ExerciseClassification {
+  exerciseId: number;
+  name: string;
+  loadMode: LoadMode;
+  bodyweightFactor: number | null;
+  isUnilateral: boolean;
+  secondaryMuscleGroups: string[];
 }
 
 export type UpdateExerciseRequest = CreateExerciseRequest;
@@ -27,6 +56,7 @@ export const MUSCLE_GROUPS = [
   'Espalda',
   'Piernas',
   'Glúteos',
+  'Isquios',
   'Hombros',
   'Bíceps',
   'Tríceps',

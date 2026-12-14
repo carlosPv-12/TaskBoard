@@ -15,5 +15,8 @@ public class WorkoutSessionDto
     public string? RoutineName { get; set; }
 
     public int? DurationMinutes { get; set; }
+
+    /// <summary>Peso corporal que se usa para calcular la carga (null si no hay mediciones).</summary>
+    public decimal? BodyWeightKg { get; set; }
     public List<SessionExerciseDto> Exercises { get; set; } = new();
 }

@@ -20,10 +20,17 @@ import {
 } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { normalizeText } from '../../../shared/utils/normalize-text';
 import { ExerciseDialogComponent, ExerciseDialogData } from '../exercise-dialog/exercise-dialog.component';
+import { ClassifyDialogComponent } from '../classify-dialog/classify-dialog.component';
 import { RoutineBuilderComponent } from '../routine-builder/routine-builder.component';
 import { ExerciseService } from '../services/exercise.service';
 import { RoutineService } from '../services/routine.service';
-import { Exercise, ExerciseType, MUSCLE_GROUPS, UpdateExerciseRequest } from '../models/exercise.models';
+import {
+  Exercise,
+  ExerciseClassification,
+  ExerciseType,
+  MUSCLE_GROUPS,
+  UpdateExerciseRequest
+} from '../models/exercise.models';
 import { CreateRoutineRequest, Routine } from '../models/routine.models';
 
 interface ExerciseGroup {
@@ -164,6 +171,36 @@ export class RoutinesComponent {
       });
   }
 
+  /** Propone cómo se carga cada ejercicio sin revisar; solo se guarda si se confirma. */
+  classify(): void {
+    this.exerciseService.autoClassify(true).subscribe({
+      next: changes => {
+        if (changes.length === 0) {
+          this.notify('No hay ejercicios que clasificar.');
+          return;
+        }
+        this.dialog
+          .open<ClassifyDialogComponent, ExerciseClassification[], boolean>(ClassifyDialogComponent, {
+            width: '460px',
+            data: changes
+          })
+          .afterClosed()
+          .pipe(
+            filter(confirmed => confirmed === true),
+            switchMap(() => this.exerciseService.autoClassify(false))
+          )
+          .subscribe({
+            next: applied => {
+              this.notify(`${applied.length} ejercicios clasificados`);
+              this.load();
+            },
+            error: () => this.notify('No se pudo clasificar.')
+          });
+      },
+      error: () => this.notify('No se pudo clasificar.')
+    });
+  }
+
   editExercise(exercise: Exercise): void {
     const otherNames = this.exercises()
       .filter(e => e.id !== exercise.id)
@@ -179,11 +216,10 @@ export class RoutinesComponent {
         // undefined = el usuario canceló
         filter((request): request is UpdateExerciseRequest => request !== undefined),
         // Si no cambió nada, no se llama al backend
-        filter(
-          request =>
-            request.name !== exercise.name ||
-            request.muscleGroup !== exercise.muscleGroup ||
-            request.type !== exercise.type
+        filter(request =>
+          Object.entries(request).some(
+            ([key, value]) => JSON.stringify(value) !== JSON.stringify(exercise[key as keyof Exercise])
+          )
         ),
         tap(() => this.setIn(this.busyExerciseIds, exercise.id, true)),
         switchMap(request => this.exerciseService.update(exercise.id, request).pipe(map(() => request))),

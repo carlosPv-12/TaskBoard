@@ -1,4 +1,4 @@
-import { ExerciseType } from './exercise.models';
+import { ExerciseType, LoadMode } from './exercise.models';
 
 /**
  * Una serie. Fuerza: weight + reps. Tiempo: durationSeconds (+ distanceKm y weight opcionales).
@@ -11,6 +11,9 @@ export interface WorkoutSet {
   reps: number | null;
   durationSeconds: number | null;
   distanceKm: number | null;
+  /** Kilos que cuentan de verdad; null si no hay carga medible. */
+  effectiveLoadKg: number | null;
+  volumeKg: number;
 }
 
 export interface SessionExercise {
@@ -19,6 +22,9 @@ export interface SessionExercise {
   exerciseName: string;
   exerciseType: ExerciseType;
   order: number;
+  loadMode: LoadMode;
+  bodyweightFactor: number | null;
+  isUnilateral: boolean;
   sets: WorkoutSet[];
 }
 
@@ -35,6 +41,8 @@ export interface WorkoutSession {
   /** Nombres unidos ("Pecho + Abdominales"); null en un entreno libre. */
   routineName: string | null;
   durationMinutes: number | null;
+  /** Peso corporal usado para la carga; null si no hay mediciones. */
+  bodyWeightKg: number | null;
   exercises: SessionExercise[]; // vacío en el GET de lista (calendario)
 }
 

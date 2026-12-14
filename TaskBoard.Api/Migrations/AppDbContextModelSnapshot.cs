@@ -76,6 +76,19 @@ namespace TaskBoard.Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<decimal?>("BodyweightFactor")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("decimal(4,2)");
+
+                    b.Property<bool>("IsUnilateral")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("LoadConfigured")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("LoadMode")
+                        .HasColumnType("int");
+
                     b.Property<string>("MuscleGroup")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -83,6 +96,11 @@ namespace TaskBoard.Api.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SecondaryMuscleGroups")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<int>("Type")
                         .HasColumnType("int");
