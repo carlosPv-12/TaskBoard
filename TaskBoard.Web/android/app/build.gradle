@@ -1,5 +1,17 @@
 apply plugin: 'com.android.application'
 
+// Firmado de release. La clave y las contraseñas NO están en el repositorio: se leen de
+// android/keystore.properties (ignorado por git) o de variables de entorno.
+//   storeFile, storePassword, keyAlias, keyPassword
+//   TASKBOARD_KEYSTORE, TASKBOARD_KEYSTORE_PASSWORD, TASKBOARD_KEY_ALIAS, TASKBOARD_KEY_PASSWORD
+def keystoreProps = new Properties()
+def keystoreFile = rootProject.file('keystore.properties')
+if (keystoreFile.exists()) {
+    keystoreFile.withInputStream { keystoreProps.load(it) }
+}
+def signingValue = { String prop, String env -> keystoreProps.getProperty(prop) ?: System.getenv(env) }
+def releaseStoreFile = signingValue('storeFile', 'TASKBOARD_KEYSTORE')
+
 android {
     namespace = "com.capeva26.taskboard"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -16,8 +28,22 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (releaseStoreFile) {
+                storeFile file(releaseStoreFile)
+                storePassword signingValue('storePassword', 'TASKBOARD_KEYSTORE_PASSWORD')
+                keyAlias signingValue('keyAlias', 'TASKBOARD_KEY_ALIAS')
+                keyPassword signingValue('keyPassword', 'TASKBOARD_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            // Sin clave configurada el release sale sin firmar (y falla al instalarlo); el debug no se toca
+            if (releaseStoreFile) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
