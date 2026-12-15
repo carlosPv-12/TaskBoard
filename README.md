@@ -34,9 +34,15 @@ Especificación completa: [docs/fase-1-gimnasio.md](docs/fase-1-gimnasio.md).
 
 ```
 cd TaskBoard.Web
-npm run build
-npx cap sync android
+npm run build:android          # build con la configuración «mobile» (URL de la API real) + cap sync
 cd android && ./gradlew assembleDebug
 ```
 
-El APK queda en `android/app/build/outputs/apk/debug/`.
+El APK queda en `android/app/build/outputs/apk/debug/`. **No uses `npm run build` para el APK**: esa configuración llama a `/api` relativo y la app no conectaría con el servidor.
+
+Firmado de release: copia `android/keystore.properties.example` a `keystore.properties` (ignorado por git), rellénalo y usa `./gradlew assembleRelease`.
+
+## Pruebas
+
+- API: `dotnet test TaskBoard.Api.Tests`.
+- Móvil (sin desplazamiento horizontal a 360/390/412 px): con la API en `:5057` y la web en `:4300` (`ng serve --port 4300`), `cd TaskBoard.Web && npm run test:mobile`. Variables: `BASE_URL`, `API_URL`, `TEST_EMAIL`, `TEST_PASSWORD`, `BROWSER_PATH`, `SHOTS_DIR` (guarda capturas a 360 px).

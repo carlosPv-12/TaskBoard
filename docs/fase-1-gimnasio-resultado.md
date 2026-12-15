@@ -15,6 +15,56 @@ Rama `feat/gym-fase-1`. Un commit por bloque, en el orden B, A, C, D, E y Calida
 
 Verificación: `dotnet test` = 64 correctos; `ng build` correcto; `gradlew assembleDebug` correcto.
 
+## Bloque F · móvil y cronómetros (2026-12-15)
+
+Commits: `fix(web): pantallas sin desplazamiento horizontal…`, `feat(gym): descanso manual…`, `feat(gym): cronómetro en las series de tiempo…`. APK de depuración 1.2 (código 3).
+
+### F1 · Pantallas que se movían hacia los lados
+
+Auditoría con Playwright + Edge en modo móvil (táctil, `isMobile`), 360, 390 y 412 px, **25 pantallas y diálogos por ancho = 75 comprobaciones**. Antes de arreglar, 5 pantallas desbordaban a 360 px (hasta 754 px de ancho). Causas y arreglo, una por una:
+
+| Dónde | Causa | Arreglo |
+| --- | --- | --- |
+| Entreno con ejercicios de tiempo (min / seg / km / kg) | Material fuerza `width/min-width: 180px` dentro de cada campo; dos campos más el botón sumaban 438 px | Global: `.mat-mdc-form-field-infix { width: auto; min-width: 0 }` y `max-width: 100%` en los campos |
+| Calendario (754 px) y Rutinas (521 px) | `grid-template-columns: 1fr` en móvil: `1fr` = `minmax(auto, 1fr)` y se ensancha con su contenido | `minmax(0, 1fr)` en los 8 sitios; `repeat(auto-fit, minmax(Npx, 1fr))` → `minmax(min(Npx, 100%), 1fr)` |
+| Descripción de rutina larga sin espacios | Texto que no se parte | `overflow-wrap: anywhere` en títulos, párrafos, listas y celdas |
+| Todas | Sin red de seguridad global | **No** se añadió `overflow-x: hidden`: la prueba automática vigila el problema sin taparlo |
+
+Zoom y tamaño de campos:
+- `meta viewport`: `width=device-width, initial-scale=1, viewport-fit=cover` + `interactive-widget=resizes-content` (el teclado encoge la página en vez de taparla).
+- Letra de los campos: la prueba falla si hay un `input/select/textarea` por debajo de 16 px. Los campos de objetivo del constructor de rutinas tenían 15 px: ahora 16 px (y 40 px de alto).
+- `html { text-size-adjust: 100% }`: Android «agranda» el texto de bloques anchos cuando la página es más ancha que la pantalla, que es con mucha probabilidad lo que hacía «crecer» los campos al tocarlos junto al desborde.
+- Teclado de Android: `windowSoftInputMode="adjustResize"` en el manifiesto y `Keyboard.resizeOnFullScreen: true` en `capacitor.config.ts` (con Android 15 / edge-to-edge el teclado no redimensiona la WebView por defecto). Las zonas seguras (`safe-area-inset-bottom`) ya estaban en la barra inferior y en las barras fijas.
+
+**Prueba automática:** `npm run test:mobile` (`TaskBoard.Web/tests/mobile-overflow.mjs`). Inicia sesión con un usuario de prueba, deja un entreno en curso, recorre tareas, hábitos, gimnasio (todas las pestañas, entreno en curso y terminado, resumen), ajustes y los diálogos (medición, terminar entreno, editar ejercicio, editar rutina, clasificar) y falla si `scrollWidth > clientWidth` o hay campos con letra < 16 px; al fallar lista qué elementos se salen. Resultado final: **75 comprobaciones, 0 con desplazamiento horizontal**. Con `SHOTS_DIR` guarda capturas a 360 px.
+
+Limitación: lo he probado en un navegador de escritorio emulando móvil, no en un Android real. Si el problema de «el campo crece al escribir» persiste en el APK, hace falta ver el móvil: lo siguiente sería revisar el tamaño de letra del sistema (el WebView respeta la «escala de fuente» de Android).
+
+### F2 · Descanso manual
+
+- Botón de cronómetro en la barra «Entreno en curso» (visible en toda la app) y encima del botón «Terminar entreno» dentro del entreno.
+- Duraciones rápidas 1 min, 1:30, 2 min y 3 min; mientras corre, **−15 / +15** y una X para parar. El descanso automático tras cada serie sigue igual.
+- La cuenta usa la **hora de fin**, no un contador: se guarda en el dispositivo (sobrevive a recargas y a que Android descargue la app), se recalcula al volver a la app y, en el móvil, reprograma el aviso local al ajustar. Probado: arranca desde el calendario, +15, sigue tras recargar la página, −15, parar.
+
+### F3 · Cronómetro en las series de tiempo
+
+- En la tarjeta de un ejercicio de tiempo: **Empezar** → el tiempo en grande → **Parar y guardar** (guarda `DurationSeconds`). La edición manual sigue debajo («o apunta el tiempo a mano»).
+- **Cuenta atrás** opcional con el objetivo de la rutina: nuevo campo `TargetSeconds` en `RoutineExercise` y `SessionExercise` (migración `RoutineTargetSeconds`, dos columnas `int NULL`), editable en el constructor de rutinas («Tiempo (s)» en lugar de repeticiones/RIR para ejercicios de tiempo) y mostrado como «Objetivo: 3 × 45 s · 30 s». Vibración a los **3 s** (el número se pone rojo y pulsa) y al terminar; al llegar a 0 la serie se guarda sola con el tiempo objetivo.
+- **Unilaterales** (plancha lateral): al acabar el primer lado aparece «Lado 1 guardado → Ahora el otro lado» (guarda una serie por lado) o «Terminar aquí».
+- **Segundo plano / pantalla apagada:** se guarda la hora de inicio (`startedAt`) y el tiempo es `ahora − inicio`; el intervalo solo refresca la pantalla. En cuenta atrás, un aviso local salta al llegar a 0 aunque la app esté en segundo plano (**solo comprobable en el móvil real**). Si al volver la cuenta ya acabó, se guarda sola.
+- Solo hay un cronómetro en marcha a la vez (los demás ejercicios lo indican); el descanso se para al empezar una serie.
+- Probado en el navegador a 360 px: cuenta atrás de 6 s con aviso a los 3 s y guardado automático (6 s); plancha lateral con «otro lado»; cinta sin objetivo (cuenta hacia arriba) que **sigue tras recargar la página** y se guarda con el tiempo medido. Test de API añadido (65 en total).
+
+### Capturas (360 px, `docs/capturas/fase-1/movil-*-360.png`)
+
+Todas las pantallas y diálogos de la prueba (`movil-<pantalla>-360.png`), más `movil-descanso-*` (selector, barra y entreno) y `movil-cronometro-*` (reposo, cuenta atrás, aviso de 3 s, otro lado, hacia arriba).
+
+### Importante para probar el APK
+
+- El APK se compila con `npm run build:android` (configuración `mobile`) y **apunta a `https://taskboard.capeva26.com/api`, es decir, a producción**. Producción todavía no tiene los endpoints de esta fase (`/workoutsessions/start`, `/gym/stats/…`, `/body/…`) ni las migraciones. Para probar en el móvil hay que desplegar antes (con copia de la base de datos) o apuntar el APK a una API local accesible desde el móvil.
+- El README indicaba `npm run build` para el APK: era incorrecto (llama a `/api` relativo y la app no conectaría); corregido. **El APK 1.1 de la entrega anterior se hizo así y no sirve.**
+- Esta sesión aplicó en la base local, al arrancar la API para las pruebas, las migraciones `SplitLegMuscleGroups` (sin efecto: no hay ejercicios en «Piernas») y `RoutineTargetSeconds`.
+
 ## Prueba en el navegador (2026-12-15)
 
 Base local con las migraciones B, A, C y D aplicadas (`dotnet ef database update`, sin errores), API y web en local, usuario de prueba `fase1@test.local`, Edge automatizado con Playwright en 390 px (móvil) y 1280 px (escritorio). Capturas en `docs/capturas/fase-1/` (`*-390.png` y `*-1280.png`). Consola del navegador sin errores.
