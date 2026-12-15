@@ -28,8 +28,14 @@ export const GYM_ROUTES: Routes = [
         path: 'routines',
         loadComponent: () => import('./routines/routines.component').then(m => m.RoutinesComponent)
       },
-            {
+      {
         path: 'progress',
+        providers: [provideCharts(withDefaultRegisterables())],
+        loadComponent: () => import('./stats/stats.component').then(m => m.GymStatsComponent)
+      },
+      {
+        // Plancha, cinta y demás ejercicios de tiempo: la pantalla de siempre
+        path: 'progress/time',
         providers: [provideCharts(withDefaultRegisterables())],
         loadComponent: () => import('./progress/progress.component').then(m => m.ProgressComponent)
       },
