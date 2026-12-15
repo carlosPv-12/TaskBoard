@@ -79,6 +79,13 @@ public class AppDbContext : DbContext
         entity.Property(r => r.Color).HasMaxLength(20);
     });
 
+    modelBuilder.Entity<WorkoutSession>(entity =>
+    {
+        entity.Property(s => s.Notes).HasMaxLength(1000);
+        entity.Property(s => s.BodyWeightKg).HasPrecision(5, 2);
+        entity.HasIndex(s => new { s.UserId, s.Status });
+    });
+
     modelBuilder.Entity<RoutineExercise>().Property(re => re.Notes).HasMaxLength(300);
     modelBuilder.Entity<SessionExercise>().Property(se => se.Notes).HasMaxLength(300);
 

@@ -32,6 +32,16 @@
   </header>
 }
 
+@if (auth.isAuthenticated() && activeSession.session(); as live) {
+  @if (!onActiveSession()) {
+    <a class="active-bar" [routerLink]="['/gym/sessions', live.id]" [class.keyboard-open]="native.keyboardOpen()">
+      <mat-icon>fitness_center</mat-icon>
+      <span class="active-text">Entreno en curso · {{ activeSession.elapsedText() }}</span>
+      <mat-icon>chevron_right</mat-icon>
+    </a>
+  }
+}
+
 <main class="content" [class.with-tabbar]="auth.isAuthenticated()">
   <router-outlet />
 </main>

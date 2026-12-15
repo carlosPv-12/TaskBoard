@@ -3,6 +3,24 @@
   Calendario
 </a>
 
+@if (session(); as current) {
+  @if (current.status === 'InProgress') {
+    <div class="dock">
+      @if (rest.running()) {
+        <div class="rest" role="timer" aria-live="off">
+          <span class="rest-time">{{ rest.text() }}</span>
+          <span class="rest-label">Descanso · {{ rest.label() }}</span>
+          <button mat-button type="button" (click)="rest.stop()">Saltar</button>
+        </div>
+      }
+      <button mat-flat-button class="finish-btn" [disabled]="finishing()" (click)="finish()">
+        <mat-icon>flag</mat-icon>
+        Terminar entreno · {{ active.elapsedText() }}
+      </button>
+    </div>
+  }
+}
+
 @if (loading()) {
   <mat-progress-bar mode="indeterminate" />
 } @else if (loadError(); as error) {
@@ -14,7 +32,7 @@
 } @else if (session(); as s) {
   <header class="hero">
     <div class="hero-text">
-      <span class="eyebrow">{{ dateObj() | date: "EEEE, d 'de' MMMM y" }}</span>
+      <span class="eyebrow">{{ dateObj() | date: "EEEE, d 'de' MMMM y" }}{{ s.status === 'InProgress' ? ' · en curso' : '' }}</span>
       <h2>{{ s.routineName ?? 'Entreno libre' }}</h2>
     </div>
     <div class="hero-actions">
@@ -34,6 +52,12 @@
           </button>
         }
       </mat-menu>
+      @if (s.status === 'Finished') {
+        <a mat-stroked-button [routerLink]="['/gym/sessions', s.id, 'summary']">
+          <mat-icon>insights</mat-icon>
+          Resumen
+        </a>
+      }
       <button mat-stroked-button class="delete-btn" (click)="deleteSession()" [disabled]="deleting()">
         <mat-icon>delete</mat-icon>
         Eliminar entreno

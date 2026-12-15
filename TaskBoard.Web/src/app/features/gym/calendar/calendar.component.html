@@ -88,12 +88,18 @@
       @if (selectedSessions().length > 0) {
         <div class="session-list">
           @for (session of selectedSessions(); track session.id) {
-            <a class="session-item" [routerLink]="['/gym/sessions', session.id]">
+            <a
+              class="session-item"
+              [routerLink]="session.status === 'Finished' ? ['/gym/sessions', session.id, 'summary'] : ['/gym/sessions', session.id]">
               <span class="session-icon"><mat-icon>fitness_center</mat-icon></span>
               <span class="session-info">
                 <strong>{{ session.routineName ?? 'Entreno libre' }}</strong>
                 <span>
-                  {{ session.durationMinutes ? (session.durationMinutes * 60 | duration: 'short') : 'Sin duración' }}
+                  @if (session.status === 'InProgress') {
+                    En curso
+                  } @else {
+                    {{ session.durationMinutes ? (session.durationMinutes * 60 | duration: 'short') : 'Sin duración' }}
+                  }
                 </span>
               </span>
               <mat-icon class="chevron">chevron_right</mat-icon>
@@ -109,6 +115,7 @@
 
       <form class="create-form" [formGroup]="createForm" (ngSubmit)="createSession()">
         <h3>Registrar entreno</h3>
+        <p class="hint">Para apuntar un entreno ya hecho. Para empezar uno nuevo con cronómetro, usa la pestaña <a routerLink="/gym/today">Entreno</a>.</p>
 
         @if (selectedSessions().length > 0) {
           <p class="hint">
@@ -145,7 +152,7 @@
 
         <button mat-flat-button type="submit" class="start-btn" [disabled]="creating()">
           <mat-icon>play_arrow</mat-icon>
-          Empezar entreno
+          Registrar entreno
         </button>
       </form>
     </aside>

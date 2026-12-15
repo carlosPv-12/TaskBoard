@@ -47,6 +47,10 @@ export const routes: Routes = [
             loadChildren: () => import('./features/settings/body/body.routes').then(m => m.BODY_ROUTES)
           },
           {
+            path: 'gym',
+            loadComponent: () => import('./features/settings/gym/gym-settings.component').then(m => m.GymSettingsComponent)
+          },
+          {
             path: 'notifications',
             loadComponent: () =>
               import('./features/settings/notifications/notification-settings.component').then(

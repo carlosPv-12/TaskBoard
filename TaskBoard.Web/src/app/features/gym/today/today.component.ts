@@ -12,6 +12,7 @@ import { parseIsoDate, todayIso } from '../../../shared/utils/local-date';
 import { Routine } from '../models/routine.models';
 import { WorkoutSession } from '../models/workout-session.models';
 import { RoutineService } from '../services/routine.service';
+import { ActiveSessionService } from '../services/active-session.service';
 import { WorkoutSessionService } from '../services/workout-session.service';
 import { WEEKDAY_NAMES, isoWeekday } from '../utils/target-text';
 
@@ -27,6 +28,7 @@ export class TodayComponent {
   private readonly sessionService = inject(WorkoutSessionService);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly activeSession = inject(ActiveSessionService);
 
   readonly today = new Date();
   readonly weekday = isoWeekday(this.today);
@@ -67,8 +69,18 @@ export class TodayComponent {
     this.loading.set(true);
     this.loadError.set(false);
 
-    forkJoin({ routines: this.routineService.getAll(), sessions: this.sessionService.getAll() }).subscribe({
-      next: ({ routines, sessions }) => {
+    forkJoin({
+      routines: this.routineService.getAll(),
+      sessions: this.sessionService.getAll(),
+      active: this.sessionService.getActive()
+    }).subscribe({
+      next: ({ routines, sessions, active }) => {
+        // Con un entreno en curso, esta pestaña abre ese entreno
+        if (active) {
+          this.activeSession.set(active);
+          void this.router.navigate(['/gym/sessions', active.id], { replaceUrl: true });
+          return;
+        }
         this.routines.set(routines);
         this.sessions.set(sessions);
         this.loading.set(false);
@@ -83,12 +95,21 @@ export class TodayComponent {
   start(routine: Routine | null): void {
     this.starting.set(true);
     this.sessionService
-      .create({ date: todayIso(), routineId: routine?.id ?? null })
+      .start({ date: todayIso(), routineIds: routine ? [routine.id] : [] })
       .pipe(finalize(() => this.starting.set(false)))
       .subscribe({
-        next: session => this.router.navigate(['/gym/sessions', session.id]),
-        error: (error: HttpErrorResponse) =>
-          this.snackBar.open(error.error?.error ?? 'No se pudo empezar el entreno.', 'Cerrar', { duration: 4000 })
+        next: session => {
+          this.activeSession.set(session);
+          void this.router.navigate(['/gym/sessions', session.id]);
+        },
+        error: (error: HttpErrorResponse) => {
+          // Ya había uno en curso: se abre ese
+          if (error.status === 409 && error.error?.activeSessionId) {
+            void this.router.navigate(['/gym/sessions', error.error.activeSessionId]);
+            return;
+          }
+          this.snackBar.open(error.error?.error ?? 'No se pudo empezar el entreno.', 'Cerrar', { duration: 4000 });
+        }
       });
   }
 }

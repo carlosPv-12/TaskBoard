@@ -27,4 +27,7 @@ public class UserProfile
     /// <summary>1 = sedentario ... 5 = muy activo.</summary>
     public int? ActivityLevel { get; set; }
     public FitnessGoal? Goal { get; set; }
+
+    /// <summary>Hábito que se marca al terminar un entreno: null = el llamado "Gimnasio"; 0 = ninguno.</summary>
+    public int? GymHabitId { get; set; }
 }

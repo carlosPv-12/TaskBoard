@@ -52,11 +52,13 @@ public class WorkoutSessionsController : ControllerBase
     {
         var userId = User.GetUserId();
 
+        // Registro a posteriori (calendario): sin hora de inicio y ya terminado, con la duración a mano
         var session = new WorkoutSession
         {
             UserId = userId,
             Date = dto.Date,
-            DurationMinutes = dto.DurationMinutes
+            DurationMinutes = dto.DurationMinutes,
+            Status = SessionStatus.Finished
         };
 
         if (dto.RoutineId is not null)
@@ -77,6 +79,124 @@ public class WorkoutSessionsController : ControllerBase
         var created = await LoadFullSessionAsync(session.Id, userId);
 
         return CreatedAtAction(nameof(GetById), new { id = session.Id }, await DetailAsync(created!));
+    }
+
+    // POST /api/workoutsessions/start -> empieza un entreno en curso (solo puede haber uno)
+    [HttpPost("start")]
+    public async Task<ActionResult<WorkoutSessionDto>> Start(StartSessionDto dto)
+    {
+        var userId = User.GetUserId();
+
+        var active = await _context.WorkoutSessions
+            .FirstOrDefaultAsync(s => s.UserId == userId && s.Status == SessionStatus.InProgress);
+
+        if (active is not null)
+        {
+            return Conflict(new { error = "Ya tienes un entreno en curso.", activeSessionId = active.Id });
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var date = dto.Date ?? today;
+        if (date < today.AddDays(-1) || date > today.AddDays(1))
+        {
+            return BadRequest(new { error = "La fecha del entreno no es válida." });
+        }
+
+        var session = new WorkoutSession
+        {
+            UserId = userId,
+            Date = date,
+            StartedAt = DateTime.UtcNow,
+            Status = SessionStatus.InProgress
+        };
+
+        foreach (var routineId in dto.RoutineIds.Distinct())
+        {
+            var routine = await FindOwnedRoutineAsync(routineId, userId);
+            if (routine is null)
+            {
+                return BadRequest(new { error = "La rutina indicada no existe." });
+            }
+
+            AppendRoutine(session, routine);
+        }
+
+        _context.WorkoutSessions.Add(session);
+        await _context.SaveChangesAsync();
+
+        var created = await LoadFullSessionAsync(session.Id, userId);
+
+        return CreatedAtAction(nameof(GetById), new { id = session.Id }, await DetailAsync(created!));
+    }
+
+    // GET /api/workoutsessions/active -> el entreno en curso, o 204 si no hay
+    [HttpGet("active")]
+    public async Task<ActionResult<WorkoutSessionDto>> GetActive()
+    {
+        var userId = User.GetUserId();
+
+        var id = await _context.WorkoutSessions
+            .Where(s => s.UserId == userId && s.Status == SessionStatus.InProgress)
+            .OrderByDescending(s => s.StartedAt)
+            .Select(s => (int?)s.Id)
+            .FirstOrDefaultAsync();
+
+        if (id is null)
+        {
+            return NoContent();
+        }
+
+        return Ok(await DetailAsync((await LoadFullSessionAsync(id.Value, userId))!));
+    }
+
+    // POST /api/workoutsessions/5/finish -> termina el entreno y devuelve el resumen
+    [HttpPost("{id}/finish")]
+    public async Task<ActionResult<SessionSummaryDto>> Finish(int id, FinishSessionDto dto)
+    {
+        var userId = User.GetUserId();
+        var session = await LoadFullSessionAsync(id, userId);
+
+        if (session is null)
+        {
+            return NotFound();
+        }
+
+        if (session.Status == SessionStatus.Finished)
+        {
+            return Conflict(new { error = "Este entreno ya está terminado." });
+        }
+
+        var now = DateTime.UtcNow;
+        var finishedAt = dto.FinishedAt ?? now;
+        var startedAt = session.StartedAt ?? now;
+
+        if (finishedAt < startedAt || finishedAt > now.AddMinutes(5))
+        {
+            return BadRequest(new { error = "La hora de fin no es válida." });
+        }
+
+        var timeline = await BodyWeightTimeline.ForUserAsync(_context, userId);
+
+        session.FinishedAt = finishedAt;
+        session.Status = SessionStatus.Finished;
+        session.SessionRpe = dto.SessionRpe;
+        session.Notes = string.IsNullOrWhiteSpace(dto.Notes) ? null : dto.Notes.Trim();
+        session.BodyWeightKg = timeline.On(session.Date);
+        session.DurationMinutes = Math.Clamp((int)Math.Round((finishedAt - startedAt).TotalMinutes, MidpointRounding.AwayFromZero), 1, 600);
+
+        await HabitAutoCheck.MarkAsync(_context, userId, session.Date);
+        await _context.SaveChangesAsync();
+
+        return Ok(await SessionSummaryService.BuildAsync(_context, session));
+    }
+
+    // GET /api/workoutsessions/5/summary
+    [HttpGet("{id}/summary")]
+    public async Task<ActionResult<SessionSummaryDto>> GetSummary(int id)
+    {
+        var session = await LoadFullSessionAsync(id, User.GetUserId());
+
+        return session is null ? NotFound() : Ok(await SessionSummaryService.BuildAsync(_context, session));
     }
 
     // POST /api/workoutsessions/5/routines -> añade otra rutina al entreno: sus ejercicios se suman al final
@@ -210,7 +330,8 @@ public class WorkoutSessionsController : ControllerBase
                 : dto.Weight ?? 0,
             Reps = dto.Reps,
             DurationSeconds = dto.DurationSeconds,
-            DistanceKm = dto.DistanceKm
+            DistanceKm = dto.DistanceKm,
+            CreatedAt = DateTime.UtcNow
         };
 
         _context.WorkoutSets.Add(set);
@@ -392,8 +513,8 @@ public class WorkoutSessionsController : ControllerBase
     private async Task<WorkoutSessionDto> DetailAsync(WorkoutSession session)
     {
         var timeline = await BodyWeightTimeline.ForUserAsync(_context, session.UserId);
-
-        var suggestions = await SuggestionLoader.LoadAsync(
+        var suggestions
+ = await SuggestionLoader.LoadAsync(
             _context, session.UserId, session.Date, session.Id, session.SessionExercises);
 
         return MapToDto(session, includeExercises: true, timeline.On(session.Date), suggestions);
@@ -488,7 +609,15 @@ public class WorkoutSessionsController : ControllerBase
             RoutineId = routines.FirstOrDefault()?.Id,
             RoutineName = routines.Count == 0 ? null : string.Join(" + ", routines.Select(r => r.Name)),
             DurationMinutes = session.DurationMinutes,
-            BodyWeightKg = bodyWeightKg,
+            Status = session.Status,
+            StartedAt = session.StartedAt,
+            FinishedAt = session.FinishedAt,
+            SessionRpe = session.SessionRpe,
+            Notes = session.Notes,
+            LastSetAt = includeExercises
+                ? session.SessionExercises.SelectMany(se => se.Sets).Max(s => s.CreatedAt)
+                : null,
+            BodyWeightKg = session.BodyWeightKg ?? bodyWeightKg,
             Exercises = includeExercises
                 ? session.SessionExercises
                     .OrderBy(se => se.Order)

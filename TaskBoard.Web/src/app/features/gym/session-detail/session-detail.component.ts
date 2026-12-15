@@ -21,6 +21,10 @@ import {
 import { normalizeText } from '../../../shared/utils/normalize-text';
 import { parseIsoDate } from '../../../shared/utils/local-date';
 import { DurationPipe } from '../../../shared/pipes/duration.pipe';
+import { FinishDialogComponent } from '../finish-dialog/finish-dialog.component';
+import { ActiveSessionService } from '../services/active-session.service';
+import { RestTimerService } from '../services/rest-timer.service';
+import { FinishSessionRequest } from '../models/workout-session.models';
 import { NewSetEvent, SessionExerciseCardComponent } from '../session-exercise-card/session-exercise-card.component';
 import { ExerciseService } from '../services/exercise.service';
 import { RoutineService } from '../services/routine.service';
@@ -57,6 +61,8 @@ export class SessionDetailComponent {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly fb = inject(FormBuilder);
+  protected readonly active = inject(ActiveSessionService);
+  protected readonly rest = inject(RestTimerService);
 
   /** Llega desde la URL (/gym/sessions/:id) gracias a withComponentInputBinding(). */
   readonly id = input.required<string>();
@@ -72,6 +78,7 @@ export class SessionDetailComponent {
   readonly addingRoutine = signal(false);
   readonly savingDuration = signal(false);
   readonly deleting = signal(false);
+  readonly finishing = signal(false);
   readonly query = signal('');
 
   readonly durationForm = this.fb.group({
@@ -141,6 +148,7 @@ export class SessionDetailComponent {
       .subscribe(result => {
         if (result) {
           this.session.set(result.session);
+          if (result.session.status === 'InProgress') this.active.set(result.session);
           this.catalog.set(result.catalog);
           this.routines.set(result.routines);
           this.durationForm.reset({ durationMinutes: result.session.durationMinutes });
@@ -167,6 +175,30 @@ export class SessionDetailComponent {
           this.notify('Duración guardada');
         },
         error: (error: HttpErrorResponse) => this.notify(this.apiError(error, 'No se pudo guardar la duración.'))
+      });
+  }
+
+  /** Pregunta la dureza, termina el entreno y abre el resumen. */
+  finish(): void {
+    const session = this.session();
+    if (!session) return;
+
+    this.dialog
+      .open<FinishDialogComponent, null, FinishSessionRequest>(FinishDialogComponent, { width: '440px' })
+      .afterClosed()
+      .pipe(
+        filter((request): request is FinishSessionRequest => request !== undefined),
+        tap(() => this.finishing.set(true)),
+        switchMap(request => this.sessionService.finish(session.id, request)),
+        finalize(() => this.finishing.set(false))
+      )
+      .subscribe({
+        next: () => {
+          this.rest.stop();
+          this.active.set(null);
+          void this.router.navigate(['/gym/sessions', session.id, 'summary']);
+        },
+        error: (error: HttpErrorResponse) => this.notify(this.apiError(error, 'No se pudo terminar el entreno.'))
       });
   }
 
@@ -265,7 +297,13 @@ export class SessionDetailComponent {
       .addSet(session.id, item.id, newSet)
       .pipe(finalize(() => this.setIn(this.busyIds, item.id, false)))
       .subscribe({
-        next: set => this.updateExercise(item.id, e => ({ ...e, sets: [...e.sets, set] })),
+        next: set => {
+          this.updateExercise(item.id, e => ({ ...e, sets: [...e.sets, set] }));
+          // Descanso del objetivo de la rutina: solo en entrenos en curso
+          if (item.restSeconds && this.session()?.status === 'InProgress') {
+            this.rest.start(item.restSeconds, item.exerciseName);
+          }
+        },
         error: (error: HttpErrorResponse) => this.notify(this.apiError(error, 'No se pudo registrar la serie.'))
       });
   }

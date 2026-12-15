@@ -14,4 +14,7 @@ public class WorkoutSet
     public int? Reps { get; set; }
     public int? DurationSeconds { get; set; }
     public decimal? DistanceKm { get; set; }
+
+    /// <summary>Cuándo se apuntó (null en las series antiguas).</summary>
+    public DateTime? CreatedAt { get; set; }
 }

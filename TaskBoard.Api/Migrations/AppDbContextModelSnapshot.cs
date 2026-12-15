@@ -471,6 +471,9 @@ namespace TaskBoard.Api.Migrations
                     b.Property<int?>("Goal")
                         .HasColumnType("int");
 
+                    b.Property<int?>("GymHabitId")
+                        .HasColumnType("int");
+
                     b.Property<decimal?>("HeightCm")
                         .HasPrecision(5, 1)
                         .HasColumnType("decimal(5,1)");
@@ -497,13 +500,30 @@ namespace TaskBoard.Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<decimal?>("BodyWeightKg")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date");
 
                     b.Property<int?>("DurationMinutes")
                         .HasColumnType("int");
 
-                    b.Property<int?>("RoutineId")
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int?>("SessionRpe")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Status")
                         .HasColumnType("int");
 
                     b.Property<int>("UserId")
@@ -511,9 +531,7 @@ namespace TaskBoard.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("RoutineId");
-
-                    b.HasIndex("UserId");
+                    b.HasIndex("UserId", "Status");
 
                     b.ToTable("WorkoutSessions");
                 });
@@ -543,6 +561,9 @@ namespace TaskBoard.Api.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<decimal?>("DistanceKm")
                         .HasPrecision(7, 2)
@@ -719,17 +740,11 @@ namespace TaskBoard.Api.Migrations
 
             modelBuilder.Entity("TaskBoard.Api.Models.WorkoutSession", b =>
                 {
-                    b.HasOne("TaskBoard.Api.Models.Routine", "Routine")
-                        .WithMany()
-                        .HasForeignKey("RoutineId");
-
                     b.HasOne("TaskBoard.Api.Models.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.Navigation("Routine");
 
                     b.Navigation("User");
                 });

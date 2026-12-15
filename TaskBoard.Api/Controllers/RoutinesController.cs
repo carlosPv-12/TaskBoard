@@ -169,9 +169,7 @@ public class RoutinesController : ControllerBase
             return NotFound();
         }
 
-        var isUsedInSessions =
-            await _context.WorkoutSessionRoutines.AnyAsync(sr => sr.RoutineId == id) ||
-            await _context.WorkoutSessions.AnyAsync(s => s.RoutineId == id);
+        var isUsedInSessions = await _context.WorkoutSessionRoutines.AnyAsync(sr => sr.RoutineId == id);
 
         if (isUsedInSessions)
         {

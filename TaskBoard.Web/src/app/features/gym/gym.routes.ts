@@ -34,6 +34,10 @@ export const GYM_ROUTES: Routes = [
         loadComponent: () => import('./progress/progress.component').then(m => m.ProgressComponent)
       },
             {
+        path: 'sessions/:id/summary',
+        loadComponent: () => import('./summary/summary.component').then(m => m.SessionSummaryComponent)
+      },
+      {
         path: 'sessions/:id',
         loadComponent: () =>
           import('./session-detail/session-detail.component').then(m => m.SessionDetailComponent)
