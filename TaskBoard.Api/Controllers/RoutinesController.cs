@@ -5,6 +5,7 @@ using TaskBoard.Api.Data;
 using TaskBoard.Api.Dtos;
 using TaskBoard.Api.Extensions;
 using TaskBoard.Api.Models;
+using TaskBoard.Api.Services;
 
 namespace TaskBoard.Api.Controllers;
 
@@ -48,16 +49,20 @@ public class RoutinesController : ControllerBase
         {
             UserId = userId,
             Name = dto.Name,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
+            DayOfWeek = dto.DayOfWeek,
+            Description = Clean(dto.Description),
+            Color = Clean(dto.Color)
         };
+
+        var targetError = ValidateTargets(dto.ExerciseIds, dto.Targets);
+        if (targetError is not null) return BadRequest(new { error = targetError });
 
         for (int i = 0; i < dto.ExerciseIds.Count; i++)
         {
-            routine.RoutineExercises.Add(new RoutineExercise
-            {
-                ExerciseId = dto.ExerciseIds[i],
-                Order = i
-            });
+            var item = new RoutineExercise { ExerciseId = dto.ExerciseIds[i], Order = i };
+            ApplyTarget(item, dto.Targets?[i]);
+            routine.RoutineExercises.Add(item);
         }
 
         _context.Routines.Add(routine);
@@ -89,23 +94,63 @@ public class RoutinesController : ControllerBase
             return BadRequest(new { error = "Uno o más ejercicios no existen." });
         }
 
+        var targetError = ValidateTargets(dto.ExerciseIds, dto.Targets);
+        if (targetError is not null) return BadRequest(new { error = targetError });
+
         routine.Name = dto.Name;
+        routine.DayOfWeek = dto.DayOfWeek;
+        routine.Description = Clean(dto.Description);
+        routine.Color = Clean(dto.Color);
 
         // Se sustituye la lista entera: más simple y fiable que calcular altas, bajas y cambios de orden
-        _context.RoutineExercises.RemoveRange(routine.RoutineExercises.ToList());
+        var previous = routine.RoutineExercises.ToList();
+        _context.RoutineExercises.RemoveRange(previous);
 
         for (int i = 0; i < dto.ExerciseIds.Count; i++)
         {
-            _context.RoutineExercises.Add(new RoutineExercise
+            var item = new RoutineExercise { RoutineId = routine.Id, ExerciseId = dto.ExerciseIds[i], Order = i };
+
+            if (dto.Targets is not null)
             {
-                RoutineId = routine.Id,
-                ExerciseId = dto.ExerciseIds[i],
-                Order = i
-            });
+                ApplyTarget(item, dto.Targets[i]);
+            }
+            else if (previous.FirstOrDefault(p => p.ExerciseId == item.ExerciseId) is { } old)
+            {
+                // Un cliente antiguo no manda objetivos: se conservan los que había
+                item.TargetSets = old.TargetSets;
+                item.TargetRepsMin = old.TargetRepsMin;
+                item.TargetRepsMax = old.TargetRepsMax;
+                item.TargetRir = old.TargetRir;
+                item.RestSeconds = old.RestSeconds;
+                item.Notes = old.Notes;
+                item.SupersetGroup = old.SupersetGroup;
+            }
+
+            _context.RoutineExercises.Add(item);
         }
 
         await _context.SaveChangesAsync();
 
+        await LoadExercisesAsync(routine);
+
+        return Ok(MapToDto(routine));
+    }
+
+    /// <summary>Archivar oculta la rutina de la lista sin tocar los entrenos que la usaron.</summary>
+    [HttpPut("{id}/archive")]
+    public async Task<ActionResult<RoutineDto>> Archive(int id, ArchiveRoutineDto dto)
+    {
+        var userId = User.GetUserId();
+        var routine = await _context.Routines
+            .FirstOrDefaultAsync(r => r.Id == id && r.UserId == userId);
+
+        if (routine is null)
+        {
+            return NotFound();
+        }
+
+        routine.IsArchived = dto.Archived;
+        await _context.SaveChangesAsync();
         await LoadExercisesAsync(routine);
 
         return Ok(MapToDto(routine));
@@ -150,6 +195,31 @@ public class RoutinesController : ControllerBase
         return owned == distinctIds.Count;
     }
 
+    private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    private static string? ValidateTargets(List<int> exerciseIds, List<RoutineExerciseTargetDto>? targets)
+    {
+        if (targets is null) return null;
+        if (targets.Count != exerciseIds.Count) return "Hay que enviar un objetivo por ejercicio.";
+
+        return targets.Any(t => t.TargetRepsMin > t.TargetRepsMax)
+            ? "El mínimo de repeticiones no puede ser mayor que el máximo."
+            : null;
+    }
+
+    private static void ApplyTarget(RoutineExercise item, RoutineExerciseTargetDto? target)
+    {
+        if (target is null) return;
+
+        item.TargetSets = target.TargetSets;
+        item.TargetRepsMin = target.TargetRepsMin;
+        item.TargetRepsMax = target.TargetRepsMax;
+        item.TargetRir = target.TargetRir;
+        item.RestSeconds = target.RestSeconds;
+        item.Notes = Clean(target.Notes);
+        item.SupersetGroup = target.SupersetGroup;
+    }
+
     private Task LoadExercisesAsync(Routine routine) =>
         _context.Entry(routine)
             .Collection(r => r.RoutineExercises)
@@ -164,6 +234,10 @@ public class RoutinesController : ControllerBase
             Id = routine.Id,
             Name = routine.Name,
             CreatedAt = routine.CreatedAt,
+            IsArchived = routine.IsArchived,
+            DayOfWeek = routine.DayOfWeek,
+            Description = routine.Description,
+            Color = routine.Color,
             Exercises = routine.RoutineExercises
                 .OrderBy(re => re.Order)
                 .Select(re => new RoutineExerciseDto
@@ -171,7 +245,14 @@ public class RoutinesController : ControllerBase
                     ExerciseId = re.ExerciseId,
                     ExerciseName = re.Exercise?.Name ?? string.Empty,
                     ExerciseType = re.Exercise?.Type ?? ExerciseType.Strength,
-                    Order = re.Order
+                    Order = re.Order,
+                    TargetSets = re.TargetSets,
+                    TargetRepsMin = re.TargetRepsMin,
+                    TargetRepsMax = re.TargetRepsMax,
+                    TargetRir = re.TargetRir,
+                    RestSeconds = re.RestSeconds,
+                    Notes = re.Notes,
+                    SupersetGroup = re.SupersetGroup
                 })
                 .ToList()
         };

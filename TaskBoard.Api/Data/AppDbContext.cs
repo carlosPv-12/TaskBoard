@@ -73,6 +73,15 @@ public class AppDbContext : DbContext
             .OnDelete(DeleteBehavior.Cascade);
     });
 
+    modelBuilder.Entity<Routine>(entity =>
+    {
+        entity.Property(r => r.Description).HasMaxLength(300);
+        entity.Property(r => r.Color).HasMaxLength(20);
+    });
+
+    modelBuilder.Entity<RoutineExercise>().Property(re => re.Notes).HasMaxLength(300);
+    modelBuilder.Entity<SessionExercise>().Property(se => se.Notes).HasMaxLength(300);
+
     modelBuilder.Entity<Exercise>(entity =>
     {
         entity.Property(e => e.BodyweightFactor).HasPrecision(4, 2);

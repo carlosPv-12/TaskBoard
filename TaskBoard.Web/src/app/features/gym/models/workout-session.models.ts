@@ -25,6 +25,18 @@ export interface SessionExercise {
   loadMode: LoadMode;
   bodyweightFactor: number | null;
   isUnilateral: boolean;
+  /** Objetivo copiado de la rutina. */
+  targetSets: number | null;
+  targetRepsMin: number | null;
+  targetRepsMax: number | null;
+  targetRir: number | null;
+  restSeconds: number | null;
+  notes: string | null;
+  supersetGroup: number | null;
+  /** Doble progresión; solo llega mientras el ejercicio no tiene series. */
+  suggestedWeight: number | null;
+  suggestedReps: number | null;
+  suggestionReason: string | null;
   sets: WorkoutSet[];
 }
 

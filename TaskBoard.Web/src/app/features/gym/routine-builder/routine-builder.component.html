@@ -17,6 +17,32 @@
     }
   </mat-form-field>
 
+  <div class="meta-row">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Día que toca</mat-label>
+      <mat-select formControlName="dayOfWeek">
+        <mat-option [value]="null">Sin día fijo</mat-option>
+        @for (day of weekdays; track day.value) {
+          <mat-option [value]="day.value">{{ day.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Color</mat-label>
+      <mat-select formControlName="color">
+        <mat-option [value]="null">Sin color</mat-option>
+        @for (color of colors; track color.value) {
+          <mat-option [value]="color.value"><span class="dot" [style.background]="color.value"></span>{{ color.label }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  </div>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Descripción (opcional)</mat-label>
+    <input matInput formControlName="description" maxlength="300" />
+  </mat-form-field>
+
   <mat-form-field appearance="outline" subscriptSizing="dynamic">
     <mat-label>Añadir ejercicio</mat-label>
     <mat-icon matPrefix>search</mat-icon>
@@ -50,25 +76,58 @@
 
   @if (selected().length > 0) {
     <ol class="selected-list" cdkDropList (cdkDropListDropped)="drop($event)">
-      @for (exercise of selected(); track exercise.id; let i = $index) {
+      @for (item of selected(); track item.exercise.id; let i = $index) {
         <li class="selected-item" cdkDrag cdkDragLockAxis="y">
           <mat-icon class="handle" cdkDragHandle aria-hidden="true">drag_indicator</mat-icon>
           <span class="position">{{ i + 1 }}</span>
           <span class="name">
-            {{ exercise.name }}
-            @if (exercise.type === 'Time') {
+            {{ item.exercise.name }}
+            @if (item.exercise.type === 'Time') {
               <mat-icon class="type-icon" aria-label="Ejercicio de tiempo">timer</mat-icon>
             }
           </span>
-          <span class="group">{{ exercise.muscleGroup }}</span>
-          <button mat-icon-button type="button" (click)="removeAt(i)" [attr.aria-label]="'Quitar ' + exercise.name">
+          <span class="group">{{ item.exercise.muscleGroup }}</span>
+          <button mat-icon-button type="button" (click)="removeAt(i)" [attr.aria-label]="'Quitar ' + item.exercise.name">
             <mat-icon>close</mat-icon>
           </button>
+          <div class="targets">
+            <label>Series
+              <input type="number" min="1" max="20" [value]="item.target.targetSets ?? ''"
+                (change)="setNumber(i, 'targetSets', $any($event.target).value)" />
+            </label>
+            <label>Reps mín.
+              <input type="number" min="1" max="100" [value]="item.target.targetRepsMin ?? ''"
+                (change)="setNumber(i, 'targetRepsMin', $any($event.target).value)" />
+            </label>
+            <label>Reps máx.
+              <input type="number" min="1" max="100" [value]="item.target.targetRepsMax ?? ''"
+                (change)="setNumber(i, 'targetRepsMax', $any($event.target).value)" />
+            </label>
+            <label>RIR
+              <input type="number" min="0" max="10" [value]="item.target.targetRir ?? ''"
+                (change)="setNumber(i, 'targetRir', $any($event.target).value)" />
+            </label>
+            <label>Descanso (s)
+              <input type="number" min="0" max="900" step="15" [value]="item.target.restSeconds ?? ''"
+                (change)="setNumber(i, 'restSeconds', $any($event.target).value)" />
+            </label>
+            <label>Superserie
+              <input type="number" min="1" max="20" [value]="item.target.supersetGroup ?? ''"
+                (change)="setNumber(i, 'supersetGroup', $any($event.target).value)" />
+            </label>
+            <label class="notes">Nota
+              <input type="text" maxlength="300" [value]="item.target.notes ?? ''"
+                (change)="setNotes(i, $any($event.target).value)" />
+            </label>
+          </div>
           <div class="drag-placeholder" *cdkDragPlaceholder></div>
         </li>
       }
     </ol>
-    <p class="drag-tip"><mat-icon>swap_vert</mat-icon> Arrastra desde el asa para cambiar el orden</p>
+    <p class="drag-tip">
+      <mat-icon>swap_vert</mat-icon> Arrastra desde el asa para cambiar el orden. RIR = repeticiones que te
+      sobran al acabar la serie. Mismo número de superserie = se hacen seguidos.
+    </p>
   } @else {
     <p class="hint" [class.error]="submitted()">Añade al menos un ejercicio a la rutina.</p>
   }

@@ -1,5 +1,5 @@
 import { Component, WritableSignal, computed, inject, signal, viewChild } from '@angular/core';
-import { DatePipe } from '@angular/common';
+
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, filter, finalize, forkJoin, map, switchMap, tap } from 'rxjs';
@@ -21,6 +21,7 @@ import {
 import { normalizeText } from '../../../shared/utils/normalize-text';
 import { ExerciseDialogComponent, ExerciseDialogData } from '../exercise-dialog/exercise-dialog.component';
 import { ClassifyDialogComponent } from '../classify-dialog/classify-dialog.component';
+import { WEEKDAY_NAMES, targetText } from '../utils/target-text';
 import { RoutineBuilderComponent } from '../routine-builder/routine-builder.component';
 import { ExerciseService } from '../services/exercise.service';
 import { RoutineService } from '../services/routine.service';
@@ -42,7 +43,6 @@ interface ExerciseGroup {
   selector: 'app-routines',
   imports: [
     ReactiveFormsModule,
-    DatePipe,
     MatButtonModule,
     MatButtonToggleModule,
     MatFormFieldModule,
@@ -111,9 +111,18 @@ export class RoutinesComponent {
       .map(([group, exercises]) => ({ group, exercises }));
   });
 
+  /** Las archivadas se ocultan salvo que se pida verlas. */
+  readonly showArchived = signal(false);
+  readonly archivedCount = computed(() => this.routines().filter(r => r.isArchived).length);
+
   readonly sortedRoutines = computed(() =>
-    [...this.routines()].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    [...this.routines()]
+      .filter(r => this.showArchived() || !r.isArchived)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   );
+
+  protected readonly targetText = targetText;
+  protected readonly dayName = (day: number | null) => (day ? WEEKDAY_NAMES[day] : null);
 
   constructor() {
     this.load();
@@ -320,6 +329,20 @@ export class RoutinesComponent {
     this.builder().reset();
   }
 
+  setArchived(routine: Routine, archived: boolean): void {
+    this.setIn(this.deletingRoutineIds, routine.id, true);
+    this.routineService
+      .archive(routine.id, archived)
+      .pipe(finalize(() => this.setIn(this.deletingRoutineIds, routine.id, false)))
+      .subscribe({
+        next: updated => {
+          this.routines.update(list => list.map(r => (r.id === updated.id ? updated : r)));
+          this.notify(archived ? `"${routine.name}" archivada` : `"${routine.name}" recuperada`);
+        },
+        error: () => this.notify('No se pudo cambiar la rutina.')
+      });
+  }
+
   deleteRoutine(routine: Routine): void {
     this.dialog
       .open<ConfirmDialogComponent, ConfirmDialogData, boolean>(ConfirmDialogComponent, {
@@ -346,7 +369,7 @@ export class RoutinesComponent {
         error: (error: HttpErrorResponse) =>
           this.notify(
             error.status === 409
-              ? this.apiError(error, 'Esta rutina ya se usó en algún entreno y no se puede eliminar.')
+              ? 'Esta rutina ya se usó en entrenos y no se puede eliminar. Puedes archivarla.'
               : 'No se pudo eliminar la rutina.',
             6000
           )

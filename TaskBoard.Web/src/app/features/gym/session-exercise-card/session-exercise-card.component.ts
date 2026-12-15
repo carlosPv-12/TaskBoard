@@ -10,6 +10,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { DurationPipe } from '../../../shared/pipes/duration.pipe';
+import { targetText } from '../utils/target-text';
 import { CreateWorkoutSetRequest, SessionExercise, WorkoutSet } from '../models/workout-session.models';
 
 export type NewSetEvent = CreateWorkoutSetRequest;
@@ -100,6 +101,16 @@ export class SessionExerciseCardComponent {
     if (!weight) return base;
     return weight > 0 ? `${base} + ${format(weight)} kg de lastre` : `${base} − ${format(-weight)} kg de ayuda`;
   });
+
+  readonly target = computed(() => targetText(this.item()));
+
+  /** Texto gris dentro del campo: el peso que toca probar hoy. */
+  readonly weightPlaceholder = computed(() => {
+    const suggested = this.item().suggestedWeight;
+    return suggested === null || suggested === undefined ? '' : formatNumber(suggested, this.locale, '1.0-2');
+  });
+
+  readonly repsPlaceholder = computed(() => this.item().suggestedReps?.toString() ?? '');
 
   readonly needsBodyWeight = computed(() => this.loadMode() === 'Bodyweight' && this.bodyWeightKg() === null);
 

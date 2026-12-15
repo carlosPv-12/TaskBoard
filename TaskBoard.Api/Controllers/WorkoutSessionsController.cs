@@ -393,7 +393,10 @@ public class WorkoutSessionsController : ControllerBase
     {
         var timeline = await BodyWeightTimeline.ForUserAsync(_context, session.UserId);
 
-        return MapToDto(session, includeExercises: true, timeline.On(session.Date));
+        var suggestions = await SuggestionLoader.LoadAsync(
+            _context, session.UserId, session.Date, session.Id, session.SessionExercises);
+
+        return MapToDto(session, includeExercises: true, timeline.On(session.Date), suggestions);
     }
 
     private Task<Routine?> FindOwnedRoutineAsync(int routineId, int userId) =>
@@ -413,7 +416,14 @@ public class WorkoutSessionsController : ControllerBase
             session.SessionExercises.Add(new SessionExercise
             {
                 ExerciseId = routineExercise.ExerciseId,
-                Order = nextOrder++
+                Order = nextOrder++,
+                TargetSets = routineExercise.TargetSets,
+                TargetRepsMin = routineExercise.TargetRepsMin,
+                TargetRepsMax = routineExercise.TargetRepsMax,
+                TargetRir = routineExercise.TargetRir,
+                RestSeconds = routineExercise.RestSeconds,
+                Notes = routineExercise.Notes,
+                SupersetGroup = routineExercise.SupersetGroup
             });
         }
 
@@ -461,7 +471,8 @@ public class WorkoutSessionsController : ControllerBase
     };
 
     private static WorkoutSessionDto MapToDto(
-        WorkoutSession session, bool includeExercises, decimal? bodyWeightKg = null)
+        WorkoutSession session, bool includeExercises, decimal? bodyWeightKg = null,
+        Dictionary<int, ProgressionSuggestion>? suggestions = null)
     {
         var routines = session.SessionRoutines
             .Where(sr => sr.Routine is not null)
@@ -488,7 +499,18 @@ public class WorkoutSessionsController : ControllerBase
                         ExerciseName = se.Exercise?.Name ?? string.Empty,
                         ExerciseType = se.Exercise?.Type ?? ExerciseType.Strength,
                         Order = se.Order,
+                        TargetSets = se.TargetSets,
+                        TargetRepsMin = se.TargetRepsMin,
+                        TargetRepsMax = se.TargetRepsMax,
+                        TargetRir = se.TargetRir,
+                        RestSeconds = se.RestSeconds,
+                        Notes = se.Notes,
+                        SupersetGroup = se.SupersetGroup,
+                        SuggestedWeight = suggestions?.GetValueOrDefault(se.Id)?.Weight,
+                        SuggestedReps = suggestions?.GetValueOrDefault(se.Id)?.Reps,
+                        SuggestionReason = suggestions?.GetValueOrDefault(se.Id)?.Reason,
                         LoadMode = se.Exercise?.LoadMode ?? LoadMode.External,
+
                         BodyweightFactor = se.Exercise?.BodyweightFactor,
                         IsUnilateral = se.Exercise?.IsUnilateral ?? false,
                         Sets = se.Sets

@@ -8,4 +8,11 @@ public class RoutineExerciseDto
     public string ExerciseName { get; set; } = string.Empty;
     public ExerciseType ExerciseType { get; set; }
     public int Order { get; set; }
+    public int? TargetSets { get; set; }
+    public int? TargetRepsMin { get; set; }
+    public int? TargetRepsMax { get; set; }
+    public int? TargetRir { get; set; }
+    public int? RestSeconds { get; set; }
+    public string? Notes { get; set; }
+    public int? SupersetGroup { get; set; }
 }

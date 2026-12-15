@@ -21,6 +21,11 @@ export class RoutineService {
     return this.http.put<Routine>(`${this.baseUrl}/${id}`, request);
   }
 
+  /** Archivar oculta la rutina sin tocar el historial; archived = false la recupera. */
+  archive(id: number, archived: boolean): Observable<Routine> {
+    return this.http.put<Routine>(`${this.baseUrl}/${id}/archive`, { archived });
+  }
+
   /** 409 Conflict si la rutina ya se usó en alguna sesión. */
   delete(id: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${id}`);

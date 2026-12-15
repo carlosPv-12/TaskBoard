@@ -1,0 +1,63 @@
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate" />
+} @else if (loadError()) {
+  <div class="state">
+    <mat-icon>cloud_off</mat-icon>
+    <p>No se pudo cargar.</p>
+    <button mat-stroked-button (click)="load()">Reintentar</button>
+  </div>
+} @else {
+  <section class="hero">
+    <span class="eyebrow">{{ weekdayName }}, {{ today | date: "d 'de' MMMM" }}</span>
+
+    @if (todays().length > 0) {
+      @for (routine of todays(); track routine.id) {
+        <button mat-flat-button class="big" [disabled]="starting()" (click)="start(routine)">
+          <mat-icon>play_arrow</mat-icon>
+          Empezar: {{ routine.name }}
+        </button>
+        <span class="sub">{{ routine.exercises.length }} ejercicios{{ routine.description ? ' · ' + routine.description : '' }}</span>
+      }
+    } @else {
+      <h2>Hoy toca descanso</h2>
+      <p class="sub">Ninguna rutina tiene asignado el {{ weekdayName.toLowerCase() }}.</p>
+    }
+
+    <div class="other">
+      <button mat-stroked-button [matMenuTriggerFor]="pick" [disabled]="starting() || sortedRoutines().length === 0">
+        <mat-icon>playlist_play</mat-icon>
+        {{ todays().length > 0 ? 'Otra rutina' : 'Elegir rutina' }}
+      </button>
+      <mat-menu #pick="matMenu">
+        @for (routine of sortedRoutines(); track routine.id) {
+          <button mat-menu-item (click)="start(routine)">{{ routine.name }}</button>
+        }
+      </mat-menu>
+      <button mat-button [disabled]="starting()" (click)="start(null)">Entreno libre</button>
+    </div>
+  </section>
+
+  <section class="cards">
+    <div class="card">
+      <span class="eyebrow">Último entreno</span>
+      @if (last(); as session) {
+        <a [routerLink]="['/gym/sessions', session.id]">
+          <strong>{{ session.routineName ?? 'Entreno libre' }}</strong>
+          <span>{{ lastDate() | date: "EEEE d 'de' MMMM" }}</span>
+        </a>
+      } @else {
+        <span class="sub">Todavía no hay entrenos.</span>
+      }
+    </div>
+
+    <div class="card">
+      <span class="eyebrow">Próxima rutina</span>
+      @if (next(); as routine) {
+        <strong>{{ routine.name }}</strong>
+        <span>{{ nextDayName() }}</span>
+      } @else {
+        <span class="sub">Asigna un día a tus rutinas en la pestaña Rutinas.</span>
+      }
+    </div>
+  </section>
+}

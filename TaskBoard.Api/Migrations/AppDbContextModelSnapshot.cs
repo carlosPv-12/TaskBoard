@@ -251,8 +251,22 @@ namespace TaskBoard.Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Color")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<int?>("DayOfWeek")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -279,10 +293,32 @@ namespace TaskBoard.Api.Migrations
                     b.Property<int>("ExerciseId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Notes")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
                     b.Property<int>("Order")
                         .HasColumnType("int");
 
+                    b.Property<int?>("RestSeconds")
+                        .HasColumnType("int");
+
                     b.Property<int>("RoutineId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("SupersetGroup")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TargetRepsMax")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TargetRepsMin")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TargetRir")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TargetSets")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
@@ -305,7 +341,29 @@ namespace TaskBoard.Api.Migrations
                     b.Property<int>("ExerciseId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Notes")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
                     b.Property<int>("Order")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("RestSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("SupersetGroup")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TargetRepsMax")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TargetRepsMin")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TargetRir")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TargetSets")
                         .HasColumnType("int");
 
                     b.Property<int>("WorkoutSessionId")
