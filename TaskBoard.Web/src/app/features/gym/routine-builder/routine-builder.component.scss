@@ -166,7 +166,7 @@ mat-icon[matPrefix] {
 
 .meta-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px;
 }
 
@@ -181,7 +181,7 @@ mat-icon[matPrefix] {
 // Objetivo de cada ejercicio: campos pequeños en una rejilla
 .targets {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(84px, 100%), 1fr));
   gap: 6px;
   width: 100%;
   padding: 0 8px 10px;
@@ -201,12 +201,12 @@ mat-icon[matPrefix] {
   input {
     box-sizing: border-box;
     width: 100%;
-    height: 34px;
+    height: 40px;
     padding: 0 8px;
     border: 1px solid var(--mat-sys-outline);
     border-radius: 8px;
     background: var(--tb-fill);
     color: var(--tb-ink);
-    font: 400 15px var(--tb-font);
+    font: 400 16px var(--tb-font); // 16 px o más: por debajo, algunos navegadores amplían la pantalla al tocar el campo
   }
 }

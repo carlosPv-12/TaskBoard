@@ -1,0 +1,154 @@
+// Prueba automática: ninguna pantalla debe desplazarse en horizontal en móvil.
+// Recorre las pantallas con anchos de 360, 390 y 412 px y falla si scrollWidth > clientWidth.
+//
+// Uso (con la API en :5057 y la web en :4300, ver README):
+//   npm run test:mobile
+// Variables: BASE_URL, API_URL, TEST_EMAIL, TEST_PASSWORD, BROWSER_PATH (Edge/Chrome), WIDTHS="360,390,412", SHOTS_DIR
+import { chromium } from 'playwright-core';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const BASE = process.env.BASE_URL ?? 'http://localhost:4300';
+const API = process.env.API_URL ?? 'http://localhost:5057/api';
+const EMAIL = process.env.TEST_EMAIL ?? 'fase1@test.local';
+const PASSWORD = process.env.TEST_PASSWORD ?? 'Prueba12345';
+const WIDTHS = (process.env.WIDTHS ?? '360,390,412').split(',').map(Number);
+const SHOTS = process.env.SHOTS_DIR;
+const BROWSER =
+  process.env.BROWSER_PATH ??
+  ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(p => fs.existsSync(p));
+
+async function call(token, route, method = 'GET', body) {
+  const r = await fetch(API + route, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const text = await r.text();
+  return { status: r.status, data: text ? JSON.parse(text) : null };
+}
+
+// ── Sesión de prueba (se registra si no existe) ──
+let auth = await call(null, '/auth/register', 'POST', { email: EMAIL, password: PASSWORD });
+if (auth.status !== 200) auth = await call(null, '/auth/login', 'POST', { email: EMAIL, password: PASSWORD });
+if (auth.status !== 200) throw new Error('No se pudo iniciar sesión con el usuario de prueba');
+const token = auth.data.token;
+
+// Un entreno en curso con una rutina, para ver también la barra y el detalle
+let active = (await call(token, '/workoutsessions/active')).data;
+let startedHere = false;
+if (!active) {
+  const routines = (await call(token, '/routines')).data ?? [];
+  const started = await call(token, '/workoutsessions/start', 'POST', { routineIds: routines.slice(0, 2).map(r => r.id) });
+  active = started.data;
+  startedHere = started.status === 201;
+}
+const finished = (await call(token, '/workoutsessions')).data?.find(s => s.status === 'Finished');
+const exercises = (await call(token, '/exercises')).data ?? [];
+
+const screens = [
+  ['tareas', '/tasks/list'], ['tareas-estadisticas', '/tasks/stats'],
+  ['habitos', '/habits/week'], ['habitos-estadisticas', '/habits/stats'],
+  ['gym-entreno', '/gym/today'], ['gym-calendario', '/gym/calendar'], ['gym-rutinas', '/gym/routines'],
+  ['gym-progreso-resumen', '/gym/progress?tab=overview'],
+  ['gym-progreso-ejercicio', `/gym/progress?tab=exercise&exercise=${exercises[0]?.id ?? 0}`],
+  ['gym-progreso-musculos', '/gym/progress?tab=muscles'], ['gym-progreso-cuerpo', '/gym/progress?tab=body'],
+  ['gym-progreso-tiempo', '/gym/progress/time'],
+  ['gym-entreno-en-curso', `/gym/sessions/${active?.id}`],
+  ...(finished ? [['gym-resumen', `/gym/sessions/${finished.id}/summary`], ['gym-entreno-terminado', `/gym/sessions/${finished.id}`]] : []),
+  ['ajustes', '/settings'], ['ajustes-cuerpo', '/settings/body'], ['ajustes-entreno', '/settings/gym'],
+  ['ajustes-notificaciones', '/settings/notifications'], ['ajustes-contrasena', '/settings/password']
+];
+
+// Diálogos y pantallas que se abren con un clic: [nombre, url, función que abre]
+const text = (re) => (p) => p.getByRole('button', { name: re }).first().click();
+const dialogs = [
+  ['dialogo-medicion', '/settings/body', p => p.locator('button.add').first().click()],
+  ['dialogo-terminar-entreno', `/gym/sessions/${active?.id}`, p => p.locator('.finish-btn').click()],
+  ['dialogo-ejercicio-editar', '/gym/routines', async p => {
+    await p.locator('button[aria-label^="Acciones para"]').first().click();
+    await p.getByRole('menuitem', { name: /editar/i }).first().click();
+  }],
+  ['rutina-editar', '/gym/routines', async p => {
+    await p.locator('.routine-card button[aria-label="Más acciones"]').first().click();
+    await p.getByRole('menuitem', { name: /editar/i }).first().click();
+  }],
+  ['dialogo-clasificar', '/gym/routines', p => p.getByRole('button', { name: /clasificar/i }).first().click()]
+];
+
+async function measure(page) {
+  return page.evaluate(() => {
+    const doc = document.documentElement;
+    const vw = doc.clientWidth;
+    const offenders = [];
+    const insideFixed = (el) => {
+      for (let n = el; n && n !== document.body; n = n.parentElement) if (getComputedStyle(n).position === 'fixed') return true;
+      return false;
+    };
+    const insideScroller = (el) => {
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        const o = getComputedStyle(p).overflowX;
+        if (o === 'auto' || o === 'scroll') return true;
+      }
+      return false;
+    };
+    for (const el of document.querySelectorAll('body *')) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      if (r.right <= vw + 1 && r.left >= -1) continue;
+      if (insideFixed(el) || insideScroller(el)) continue;
+      const cls = typeof el.className === 'string' ? el.className.trim().split(/\s+/).slice(0, 2).join('.') : '';
+      const parent = el.parentElement ? el.parentElement.tagName.toLowerCase() : '';
+      offenders.push({ right: r.right, text: `${parent} > ${el.tagName.toLowerCase()}${cls ? '.' + cls : ''} [${Math.round(r.left)}→${Math.round(r.right)}]` });
+    }
+    offenders.sort((x, y) => y.right - x.right);
+    const smallFields = [...document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea')]
+      .filter(el => el.getBoundingClientRect().width > 0 && parseFloat(getComputedStyle(el).fontSize) < 16)
+      .map(el => `${el.tagName.toLowerCase()}${el.getAttribute('formcontrolname') ? '[' + el.getAttribute('formcontrolname') + ']' : ''} ${getComputedStyle(el).fontSize}`);
+    return { smallFields, scrollWidth: doc.scrollWidth, clientWidth: vw, bodyScrollWidth: document.body.scrollWidth, offenders: offenders.slice(0, 8).map(o => o.text) };
+  });
+}
+
+const browser = await chromium.launch({ executablePath: BROWSER });
+const failures = [];
+let checked = 0;
+
+for (const width of WIDTHS) {
+  const ctx = await browser.newContext({
+    viewport: { width, height: 800 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'es-ES'
+  });
+  await ctx.addInitScript(a => {
+    localStorage.setItem('taskboard_token', a.token); localStorage.setItem('taskboard_refresh_token', a.refreshToken);
+    localStorage.setItem('taskboard_email', a.email);
+  }, auth.data);
+  const page = await ctx.newPage();
+
+  const check = async (name) => {
+    await page.waitForTimeout(900);
+    const m = await measure(page);
+    checked++;
+    const bad = m.scrollWidth > m.clientWidth || m.bodyScrollWidth > m.clientWidth;
+    if (m.smallFields.length) { console.log(`FALLA ${width}px ${name}: campos con letra < 16 px: ${m.smallFields.join(', ')}`); failures.push(`${width}px ${name} (letra)`); }
+    console.log(`${bad ? 'FALLA' : 'ok   '} ${width}px ${name}: scrollWidth ${m.scrollWidth} / clientWidth ${m.clientWidth}${bad && m.offenders.length ? '\n        ' + m.offenders.join('\n        ') : ''}`);
+    if (bad) failures.push(`${width}px ${name}`);
+    if (SHOTS && width === 360) await page.screenshot({ path: path.join(SHOTS, `movil-${name}-360.png`), fullPage: false });
+  };
+
+  for (const [name, url] of screens) {
+    await page.goto(BASE + url);
+    await check(name);
+  }
+  for (const [name, url, open] of dialogs) {
+    await page.goto(BASE + url);
+    await page.waitForTimeout(700);
+    try { await open(page); await page.waitForSelector('.mat-mdc-dialog-container, app-routine-builder', { timeout: 4000 }); }
+    catch { console.log(`salta ${width}px ${name}: no se pudo abrir`); continue; }
+    await check(name);
+  }
+  await ctx.close();
+}
+
+if (startedHere) await call(token, `/workoutsessions/${active.id}/finish`, 'POST', {});
+await browser.close();
+console.log(`\n${checked} comprobaciones, ${failures.length} con desplazamiento horizontal`);
+process.exit(failures.length ? 1 : 0);

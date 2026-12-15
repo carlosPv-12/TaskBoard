@@ -182,8 +182,10 @@
   }
 
   .meta {
+    display: block;
     font: var(--mat-sys-body-small);
     color: var(--mat-sys-on-surface-variant);
+    overflow-wrap: anywhere; // una descripción sin espacios (una URL) no debe ensanchar la pantalla
   }
 }
 
@@ -257,7 +259,7 @@
 
 @media (max-width: 960px) {
   .layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
