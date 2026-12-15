@@ -318,6 +318,9 @@ namespace TaskBoard.Api.Migrations
                     b.Property<int?>("TargetRir")
                         .HasColumnType("int");
 
+                    b.Property<int?>("TargetSeconds")
+                        .HasColumnType("int");
+
                     b.Property<int?>("TargetSets")
                         .HasColumnType("int");
 
@@ -361,6 +364,9 @@ namespace TaskBoard.Api.Migrations
                         .HasColumnType("int");
 
                     b.Property<int?>("TargetRir")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TargetSeconds")
                         .HasColumnType("int");
 
                     b.Property<int?>("TargetSets")

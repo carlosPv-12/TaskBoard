@@ -121,6 +121,7 @@ public class RoutinesController : ControllerBase
                 item.TargetRepsMin = old.TargetRepsMin;
                 item.TargetRepsMax = old.TargetRepsMax;
                 item.TargetRir = old.TargetRir;
+                item.TargetSeconds = old.TargetSeconds;
                 item.RestSeconds = old.RestSeconds;
                 item.Notes = old.Notes;
                 item.SupersetGroup = old.SupersetGroup;
@@ -213,6 +214,7 @@ public class RoutinesController : ControllerBase
         item.TargetRepsMin = target.TargetRepsMin;
         item.TargetRepsMax = target.TargetRepsMax;
         item.TargetRir = target.TargetRir;
+        item.TargetSeconds = target.TargetSeconds;
         item.RestSeconds = target.RestSeconds;
         item.Notes = Clean(target.Notes);
         item.SupersetGroup = target.SupersetGroup;
@@ -248,6 +250,7 @@ public class RoutinesController : ControllerBase
                     TargetRepsMin = re.TargetRepsMin,
                     TargetRepsMax = re.TargetRepsMax,
                     TargetRir = re.TargetRir,
+                    TargetSeconds = re.TargetSeconds,
                     RestSeconds = re.RestSeconds,
                     Notes = re.Notes,
                     SupersetGroup = re.SupersetGroup

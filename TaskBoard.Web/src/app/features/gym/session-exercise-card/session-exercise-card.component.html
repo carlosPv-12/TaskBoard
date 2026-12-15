@@ -128,6 +128,41 @@
   }
 
   @if (isTime()) {
+    <div class="stopwatch" [class.running]="running()" [class.warning]="running() && sw.warning()">
+      @if (running(); as run) {
+        <div class="sw-time" role="timer">{{ sw.displayText() }}</div>
+        <div class="sw-caption">
+          {{ run.countdown ? 'Cuenta atrás de ' + run.countdown + ' s' : 'Cronómetro' }}
+          @if (item().isUnilateral) {
+            · lado {{ run.side }} de 2
+          }
+        </div>
+        <button mat-flat-button type="button" class="sw-main" (click)="stopStopwatch()">
+          <mat-icon>stop</mat-icon> Parar y guardar
+        </button>
+      } @else if (pendingSide()) {
+        <div class="sw-caption">Lado 1 guardado</div>
+        <button mat-flat-button type="button" class="sw-main" (click)="startStopwatch(2)" [disabled]="busy() || otherRunning()">
+          <mat-icon>swap_horiz</mat-icon> Ahora el otro lado
+        </button>
+        <button mat-button type="button" (click)="pendingSide.set(null)">Terminar aquí</button>
+      } @else {
+        @if (item().targetSeconds) {
+          <label class="sw-toggle">
+            <input type="checkbox" [checked]="useCountdown()" (change)="useCountdown.set($any($event.target).checked)" />
+            Cuenta atrás de {{ item().targetSeconds }} s
+          </label>
+        }
+        <button mat-flat-button type="button" class="sw-main" (click)="startStopwatch(1)" [disabled]="busy() || otherRunning()">
+          <mat-icon>play_arrow</mat-icon> Empezar
+        </button>
+        @if (otherRunning()) {
+          <p class="sw-caption">Hay otro cronómetro en marcha.</p>
+        }
+      }
+    </div>
+
+    <p class="sw-or">o apunta el tiempo a mano</p>
     <form class="set-form time" [formGroup]="timeForm" (ngSubmit)="submit()">
       <div class="duration-group">
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="field">

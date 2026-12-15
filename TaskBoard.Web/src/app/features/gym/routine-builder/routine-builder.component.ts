@@ -105,6 +105,7 @@ export class RoutineBuilderComponent {
               targetRepsMin: item.targetRepsMin,
               targetRepsMax: item.targetRepsMax,
               targetRir: item.targetRir,
+              targetSeconds: item.targetSeconds,
               restSeconds: item.restSeconds,
               notes: item.notes,
               supersetGroup: item.supersetGroup

@@ -3,6 +3,8 @@ export interface RoutineTarget {
   targetRepsMin: number | null;
   targetRepsMax: number | null;
   targetRir: number | null;
+  /** Ejercicios de tiempo: duración objetivo de cada serie. */
+  targetSeconds: number | null;
   restSeconds: number | null;
   notes: string | null;
   supersetGroup: number | null;
@@ -13,6 +15,7 @@ export const EMPTY_TARGET: RoutineTarget = {
   targetRepsMin: null,
   targetRepsMax: null,
   targetRir: null,
+  targetSeconds: null,
   restSeconds: null,
   notes: null,
   supersetGroup: null
@@ -27,7 +30,10 @@ export function targetText(t: Partial<RoutineTarget>): string {
       ? `${t.targetRepsMin}-${t.targetRepsMax}`
       : String(t.targetRepsMax ?? t.targetRepsMin ?? '');
 
-  if (t.targetSets && reps) parts.push(`${t.targetSets} × ${reps}`);
+  if (t.targetSeconds) {
+    const time = t.targetSeconds >= 60 && t.targetSeconds % 60 === 0 ? `${t.targetSeconds / 60} min` : `${t.targetSeconds} s`;
+    parts.push(t.targetSets ? `${t.targetSets} × ${time}` : time);
+  } else if (t.targetSets && reps) parts.push(`${t.targetSets} × ${reps}`);
   else if (t.targetSets) parts.push(`${t.targetSets} series`);
   else if (reps) parts.push(`${reps} reps`);
 

@@ -30,6 +30,8 @@ export interface SessionExercise {
   targetRepsMin: number | null;
   targetRepsMax: number | null;
   targetRir: number | null;
+  /** Objetivo en segundos de los ejercicios de tiempo (plancha, cinta...). */
+  targetSeconds: number | null;
   restSeconds: number | null;
   notes: string | null;
   supersetGroup: number | null;

@@ -12,6 +12,8 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { DurationPipe } from '../../../shared/pipes/duration.pipe';
 import { targetText } from '../utils/target-text';
 import { CreateWorkoutSetRequest, SessionExercise, WorkoutSet } from '../models/workout-session.models';
+import { RestTimerService } from '../services/rest-timer.service';
+import { StopwatchService } from '../services/stopwatch.service';
 
 export type NewSetEvent = CreateWorkoutSetRequest;
 
@@ -36,6 +38,8 @@ export type NewSetEvent = CreateWorkoutSetRequest;
 export class SessionExerciseCardComponent {
   private readonly fb = inject(FormBuilder);
   private readonly locale = inject(LOCALE_ID);
+  protected readonly sw = inject(StopwatchService);
+  private readonly rest = inject(RestTimerService);
 
   readonly item = input.required<SessionExercise>();
   readonly position = input.required<number>();
@@ -47,6 +51,19 @@ export class SessionExerciseCardComponent {
   readonly remove = output<void>();
 
   readonly isTime = computed(() => this.item().exerciseType === 'Time');
+
+  // ── Cronómetro de las series de tiempo ──────────────────
+  /** Cuenta atrás hasta el objetivo de la rutina (si lo hay) en vez de contar hacia arriba. */
+  readonly useCountdown = signal(true);
+  /** Este ejercicio es el que tiene el cronómetro en marcha. */
+  readonly running = computed(() => {
+    const a = this.sw.active();
+    return a && a.itemId === this.item().id ? a : null;
+  });
+  /** Hay un cronómetro en marcha, pero de otro ejercicio. */
+  readonly otherRunning = computed(() => !!this.sw.active() && !this.running());
+  /** Tras guardar el primer lado de un ejercicio unilateral: ofrece el otro. */
+  readonly pendingSide = signal<2 | null>(null);
 
   // ── Formularios (uno por tipo de ejercicio) ────────────
   readonly strengthForm = this.fb.group({
@@ -153,6 +170,15 @@ export class SessionExerciseCardComponent {
   });
 
   constructor() {
+    // Cuenta atrás cumplida: se guarda sola con el tiempo objetivo (también si la app estaba en segundo plano
+    // y se acaba de abrir). Guarda la hora de inicio, no un contador, así que no se pierde nada.
+    effect(() => {
+      const run = this.running();
+      if (run?.countdown && this.sw.remainingSeconds() === 0) {
+        untracked(() => this.finishStopwatch(run.countdown!));
+      }
+    });
+
     // Cada vez que cambian las series, el formulario se rellena con la última:
     // en el gimnasio lo normal es repetir la serie o cambiar solo una cifra.
     effect(() => {
@@ -174,6 +200,34 @@ export class SessionExerciseCardComponent {
         }
       });
     });
+  }
+
+  startStopwatch(side: 1 | 2 = 1): void {
+    const target = this.item().targetSeconds;
+    this.rest.stop(); // empezar la serie termina el descanso
+    this.pendingSide.set(null);
+    this.sw.start({
+      itemId: this.item().id,
+      exerciseName: this.item().exerciseName,
+      countdown: this.useCountdown() && target ? target : null,
+      side
+    });
+  }
+
+  /** Para el cronómetro y guarda la serie con el tiempo medido. */
+  stopStopwatch(): void {
+    const run = this.running();
+    if (!run) return;
+    this.finishStopwatch(this.sw.stop(), run.side);
+  }
+
+  private finishStopwatch(seconds: number, side?: 1 | 2): void {
+    const run = this.running();
+    const currentSide = side ?? run?.side ?? 1;
+    if (run) this.sw.discard();
+    this.addSet.emit({ durationSeconds: seconds, distanceKm: null, weight: null });
+    // Plancha lateral y similares: tras el primer lado se ofrece el otro
+    this.pendingSide.set(this.item().isUnilateral && currentSide === 1 ? 2 : null);
   }
 
   submit(): void {

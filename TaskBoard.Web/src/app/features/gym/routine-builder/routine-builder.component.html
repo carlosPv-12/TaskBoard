@@ -95,18 +95,25 @@
               <input type="number" min="1" max="20" [value]="item.target.targetSets ?? ''"
                 (change)="setNumber(i, 'targetSets', $any($event.target).value)" />
             </label>
-            <label>Reps mín.
-              <input type="number" min="1" max="100" [value]="item.target.targetRepsMin ?? ''"
-                (change)="setNumber(i, 'targetRepsMin', $any($event.target).value)" />
-            </label>
-            <label>Reps máx.
-              <input type="number" min="1" max="100" [value]="item.target.targetRepsMax ?? ''"
-                (change)="setNumber(i, 'targetRepsMax', $any($event.target).value)" />
-            </label>
-            <label>RIR
-              <input type="number" min="0" max="10" [value]="item.target.targetRir ?? ''"
-                (change)="setNumber(i, 'targetRir', $any($event.target).value)" />
-            </label>
+            @if (item.exercise.type === 'Time') {
+              <label>Tiempo (s)
+                <input type="number" min="5" max="3600" step="5" [value]="item.target.targetSeconds ?? ''"
+                  (change)="setNumber(i, 'targetSeconds', $any($event.target).value)" />
+              </label>
+            } @else {
+              <label>Reps mín.
+                <input type="number" min="1" max="100" [value]="item.target.targetRepsMin ?? ''"
+                  (change)="setNumber(i, 'targetRepsMin', $any($event.target).value)" />
+              </label>
+              <label>Reps máx.
+                <input type="number" min="1" max="100" [value]="item.target.targetRepsMax ?? ''"
+                  (change)="setNumber(i, 'targetRepsMax', $any($event.target).value)" />
+              </label>
+              <label>RIR
+                <input type="number" min="0" max="10" [value]="item.target.targetRir ?? ''"
+                  (change)="setNumber(i, 'targetRir', $any($event.target).value)" />
+              </label>
+            }
             <label>Descanso (s)
               <input type="number" min="0" max="900" step="15" [value]="item.target.restSeconds ?? ''"
                 (change)="setNumber(i, 'restSeconds', $any($event.target).value)" />

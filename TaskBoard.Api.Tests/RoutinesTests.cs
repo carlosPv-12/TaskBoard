@@ -42,6 +42,38 @@ public class RoutinesTests
     }
 
     [Fact]
+    public async Task El_objetivo_en_segundos_pasa_de_la_rutina_al_entreno()
+    {
+        using var db = new TestDb();
+        int plank;
+        using (var c = db.Context())
+        {
+            var e = new Exercise { Name = "Plancha", MuscleGroup = "Core", Type = ExerciseType.Time, UserId = TestDb.Me };
+            c.Exercises.Add(e);
+            c.SaveChanges();
+            plank = e.Id;
+        }
+
+        var created = await db.Controller(c => new RoutinesController(c)).Create(new CreateRoutineDto
+        {
+            Name = "Core",
+            ExerciseIds = [plank],
+            Targets = [new RoutineExerciseTargetDto { TargetSets = 3, TargetSeconds = 45, RestSeconds = 30 }]
+        });
+        var routine = (RoutineDto)((CreatedAtActionResult)created.Result!).Value!;
+        Assert.Equal(45, routine.Exercises.Single().TargetSeconds);
+
+        var started = await db.Controller(c => new WorkoutSessionsController(c))
+            .Start(new StartSessionDto { RoutineIds = [routine.Id] });
+        var session = (WorkoutSessionDto)((CreatedAtActionResult)started.Result!).Value!;
+        Assert.Equal(45, session.Exercises.Single().TargetSeconds);
+
+        // Un objetivo imposible (menos de 5 s) lo rechaza la validación del DTO
+        Assert.Contains(typeof(RoutineExerciseTargetDto).GetProperty(nameof(RoutineExerciseTargetDto.TargetSeconds))!.GetCustomAttributes(false),
+            a => a is System.ComponentModel.DataAnnotations.RangeAttribute r && (int)r.Minimum == 5);
+    }
+
+    [Fact]
     public async Task Rango_de_repeticiones_incoherente_se_rechaza()
     {
         using var db = new TestDb();

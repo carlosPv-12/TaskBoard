@@ -542,6 +542,7 @@ public class WorkoutSessionsController : ControllerBase
                 TargetRepsMin = routineExercise.TargetRepsMin,
                 TargetRepsMax = routineExercise.TargetRepsMax,
                 TargetRir = routineExercise.TargetRir,
+                TargetSeconds = routineExercise.TargetSeconds,
                 RestSeconds = routineExercise.RestSeconds,
                 Notes = routineExercise.Notes,
                 SupersetGroup = routineExercise.SupersetGroup
@@ -632,6 +633,7 @@ public class WorkoutSessionsController : ControllerBase
                         TargetRepsMin = se.TargetRepsMin,
                         TargetRepsMax = se.TargetRepsMax,
                         TargetRir = se.TargetRir,
+                        TargetSeconds = se.TargetSeconds,
                         RestSeconds = se.RestSeconds,
                         Notes = se.Notes,
                         SupersetGroup = se.SupersetGroup,
