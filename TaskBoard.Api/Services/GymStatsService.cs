@@ -235,6 +235,7 @@ public static class GymStatsService
             {
                 Muscle = muscle,
                 Sets = weeks.Select(w => perWeek.GetValueOrDefault(w)).ToList(),
+                ThisWeekSets = perWeek.GetValueOrDefault(thisWeek),
                 LastWeekSets = last,
                 Status = last < BandMin ? "low" : last > BandMax ? "high" : "ok"
             });
@@ -262,24 +263,35 @@ public static class GymStatsService
     {
         "Pecho" or "Hombros" or "Tríceps" => "Empuje",
         "Espalda" or "Bíceps" => "Tirón",
-        "Piernas" or "Glúteos" or "Isquios" => "Pierna",
+        "Piernas" or "Cuádriceps" or "Glúteos" or "Isquios" or "Gemelos" => "Pierna",
         _ => "Otros"
     };
 
     // ── Cuerpo ──────────────────────────────────────────
-    private record LiftDefinition(string Lift, string[] Keywords, decimal[] Thresholds);
+    private record LiftDefinition(string Lift, string[] Keywords, decimal[] Male, decimal[] Female);
 
-    // Ratios 1RM ÷ peso corporal que marcan cada nivel (hombres, aproximados; para mujeres se escalan)
+    // Niveles de fuerza relativa (1RM ÷ peso corporal) a partir de los estándares publicados por Strength Level
+    // (https://strengthlevel.com/strength-standards/, consultados el 2026-12-15, páginas /kg).
+    // Se tomó la fila de 80 kg (hombres) y 60 kg (mujeres) de cada tabla y se dividió entre ese peso.
+    // Cada número es el cociente mínimo para entrar en Novato, Intermedio, Avanzado y Élite; "Principiante" es el primero.
+    // Strength Level define los niveles por percentiles de sus usuarios (≈ 5 %, 20 %, 50 %, 80 %, 95 %).
+    // Simplificación: la tabla real cambia con el peso corporal; aquí se usa un único cociente, por eso en pantalla
+    // se marca como "orientativo".
+    //   Press banca (1RM kg):        H 56/75/98/124/151        M 19/31/47/66/88
+    //   Sentadilla:                  H 75/101/132/168/206      M 32/49/72/99/129
+    //   Peso muerto rumano:          H 65/92/125/163/203       M 31/47/67/90/116
+    //   Press militar (shoulder):    H 33/46/62/81/101         M 12/20/31/43/57
+    //   Dominadas: carga efectiva = peso corporal + lastre; filas de 82 kg (H) y 59 kg (M) de la tabla en lb:
+    //                                H lastre -4/+32/+74/+120/+168 lb   M -34/-10/+19/+51/+84 lb
     private static readonly string[] LevelNames = ["Principiante", "Novato", "Intermedio", "Avanzado", "Élite"];
-    private const decimal FemaleScale = 0.7m;
 
     private static readonly LiftDefinition[] Lifts =
     [
-        new("Press banca", ["press banca"], [0.5m, 0.75m, 1.25m, 1.75m, 2.0m]),
-        new("Sentadilla", ["sentadilla"], [0.75m, 1.25m, 1.75m, 2.25m, 2.75m]),
-        new("Peso muerto rumano", ["peso muerto rumano"], [0.85m, 1.25m, 1.7m, 2.1m, 2.55m]),
-        new("Press militar", ["press militar"], [0.35m, 0.55m, 0.8m, 1.1m, 1.4m]),
-        new("Dominadas", ["dominada"], [1.0m, 1.2m, 1.4m, 1.65m, 1.9m])
+        new("Press banca", ["press banca"], [0.70m, 0.94m, 1.23m, 1.55m, 1.89m], [0.32m, 0.52m, 0.78m, 1.10m, 1.47m]),
+        new("Sentadilla", ["sentadilla"], [0.94m, 1.26m, 1.65m, 2.10m, 2.58m], [0.53m, 0.82m, 1.20m, 1.65m, 2.15m]),
+        new("Peso muerto rumano", ["peso muerto rumano"], [0.81m, 1.15m, 1.56m, 2.04m, 2.54m], [0.52m, 0.78m, 1.12m, 1.50m, 1.93m]),
+        new("Press militar", ["press militar"], [0.41m, 0.58m, 0.78m, 1.01m, 1.26m], [0.20m, 0.33m, 0.52m, 0.72m, 0.95m]),
+        new("Dominadas", ["dominada"], [0.98m, 1.18m, 1.41m, 1.66m, 1.93m], [0.74m, 0.92m, 1.15m, 1.39m, 1.65m])
     ];
 
     public static async Task<BodyStatsDto> BodyAsync(AppDbContext context, int userId, DateOnly today)
@@ -320,13 +332,14 @@ public static class GymStatsService
                 item.BodyWeightKg = best.BodyWeight;
                 item.Ratio = Math.Round(best.Set.OneRepMax!.Value / best.BodyWeight!.Value, 2);
 
-                var scale = profile?.Sex == Sex.Female ? FemaleScale : 1m;
-                var reached = lift.Thresholds.Count(t => item.Ratio >= t * scale);
-                item.Level = reached == 0 ? "Aún sin nivel" : LevelNames[reached - 1];
-                if (reached < lift.Thresholds.Length)
+                // Sin sexo indicado se usan las tablas de hombres (las de mujeres son más bajas)
+                var thresholds = profile?.Sex == Sex.Female ? lift.Female : lift.Male;
+                var reached = thresholds.Count(t => item.Ratio >= t);
+                item.Level = reached == 0 ? "Por debajo de Principiante" : LevelNames[reached - 1];
+                if (reached < thresholds.Length)
                 {
                     item.NextLevel = LevelNames[reached];
-                    item.NextLevelRatio = Math.Round(lift.Thresholds[reached] * scale, 2);
+                    item.NextLevelRatio = thresholds[reached];
                 }
             }
 

@@ -165,7 +165,7 @@
                 <span class="fill" [attr.data-status]="x.status" [style.width.%]="weekWidth(x.lastWeekSets)"></span>
               </span>
               <span class="count">{{ x.lastWeekSets | number: '1.0-1' }}</span>
-              <span class="status" [attr.data-status]="x.status">{{ statusText[x.status] }}</span>
+              <span class="status" [attr.data-status]="x.status">{{ statusText[x.status] }}<small class="now"> · esta semana {{ x.thisWeekSets | number: '1.0-1' }}</small></span>
             </div>
           }
         </section>
@@ -210,13 +210,13 @@
 
         <section class="card block">
           <h3>Fuerza relativa</h3>
-          <p class="note">1RM estimado ÷ tu peso corporal (últimos 90 días). Los niveles son orientativos.</p>
+          <p class="note">1RM estimado ÷ tu peso corporal (últimos 90 días). Niveles orientativos, basados en los estándares de Strength Level (hombres o mujeres según tu perfil).</p>
           @for (l of b.lifts; track l.lift) {
             <div class="lift">
               <div class="top">
                 <strong>{{ l.lift }}</strong>
                 @if (l.ratio !== null) {
-                  <span>{{ l.ratio | number: '1.2-2' }} × peso · <em>{{ l.level }}</em></span>
+                  <span>{{ l.ratio | number: '1.2-2' }} × peso · <em>{{ l.level }}</em> <small>(orientativo)</small></span>
                 } @else {
                   <span class="muted">sin datos</span>
                 }

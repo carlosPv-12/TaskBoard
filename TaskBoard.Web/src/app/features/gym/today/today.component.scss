@@ -64,7 +64,9 @@ h2 {
 .card span:not(.eyebrow):not(.sub) {
   color: var(--tb-ink-2);
   font: 400 14px var(--tb-font);
-  text-transform: capitalize;
+  &::first-letter {
+    text-transform: uppercase;
+  }
 }
 
 .state {

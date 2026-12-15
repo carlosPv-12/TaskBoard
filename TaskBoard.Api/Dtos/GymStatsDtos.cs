@@ -109,6 +109,9 @@ public class MuscleWeeklyDto
     /// <summary>Series por semana, en el mismo orden que Weeks.</summary>
     public List<decimal> Sets { get; set; } = new();
 
+    /// <summary>Semana en curso (a medias).</summary>
+    public decimal ThisWeekSets { get; set; }
+
     /// <summary>Última semana completa.</summary>
     public decimal LastWeekSets { get; set; }
 

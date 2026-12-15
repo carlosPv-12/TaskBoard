@@ -41,7 +41,7 @@ export interface MuscleStats {
   bandMin: number;
   bandMax: number;
   weeks: string[];
-  muscles: { muscle: string; sets: number[]; lastWeekSets: number; status: 'low' | 'ok' | 'high' }[];
+  muscles: { muscle: string; sets: number[]; thisWeekSets: number; lastWeekSets: number; status: 'low' | 'ok' | 'high' }[];
   split: { name: string; sets: number; percent: number }[];
 }
 

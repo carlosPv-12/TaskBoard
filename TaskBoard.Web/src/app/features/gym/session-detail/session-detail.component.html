@@ -88,6 +88,8 @@
       </div>
     }
 
+    <!-- En curso la duración la mide el cronómetro; solo se escribe a mano en los entrenos registrados a posteriori -->
+    @if (s.status === 'Finished') {
     <form class="stat duration" [formGroup]="durationForm" (ngSubmit)="saveDuration()">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Duración (min)</mat-label>
@@ -101,6 +103,7 @@
         <mat-icon>check</mat-icon>
       </button>
     </form>
+    }
   </div>
 
   <!-- ── Ejercicios ── -->
