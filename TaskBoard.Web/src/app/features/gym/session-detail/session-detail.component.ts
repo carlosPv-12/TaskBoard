@@ -22,6 +22,7 @@ import { normalizeText } from '../../../shared/utils/normalize-text';
 import { parseIsoDate } from '../../../shared/utils/local-date';
 import { DurationPipe } from '../../../shared/pipes/duration.pipe';
 import { FinishDialogComponent } from '../finish-dialog/finish-dialog.component';
+import { RestControlsComponent } from '../rest-controls/rest-controls.component';
 import { ActiveSessionService } from '../services/active-session.service';
 import { RestTimerService } from '../services/rest-timer.service';
 import { FinishSessionRequest } from '../models/workout-session.models';
@@ -48,7 +49,8 @@ import { SessionExercise, WorkoutSession } from '../models/workout-session.model
     MatMenuModule,
     MatProgressBarModule,
     DurationPipe,
-    SessionExerciseCardComponent
+    SessionExerciseCardComponent,
+    RestControlsComponent
   ],
   templateUrl: './session-detail.component.html',
   styleUrl: './session-detail.component.scss'

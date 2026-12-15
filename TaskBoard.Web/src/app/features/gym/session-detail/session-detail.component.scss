@@ -21,26 +21,16 @@
 
 .rest {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 6px 6px 6px 14px;
+  justify-content: center;
+  padding: 4px 8px;
   border-radius: 14px;
-  background: var(--tb-accent-soft);
-}
+  background: var(--tb-fill);
+  color: var(--tb-ink);
 
-.rest-time {
-  font: 700 26px var(--tb-font-display);
-  font-variant-numeric: tabular-nums;
-  color: var(--tb-accent);
-}
-
-.rest-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font: 400 14px var(--tb-font);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  &.running {
+    background: var(--tb-accent-soft);
+    color: var(--tb-accent);
+  }
 }
 
 @media (max-width: 700px) {

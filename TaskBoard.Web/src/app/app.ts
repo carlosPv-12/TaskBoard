@@ -9,6 +9,7 @@ import { AuthService } from './core/auth/auth.service';
 import { NativeService } from './core/native/native.service';
 import { NotificationService } from './core/notifications/notification.service';
 import { ActiveSessionService } from './features/gym/services/active-session.service';
+import { RestControlsComponent } from './features/gym/rest-controls/rest-controls.component';
 
 type Section = 'tasks' | 'habits' | 'gym';
 
@@ -21,7 +22,7 @@ interface NavItem {
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatButtonModule, MatIconModule],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatButtonModule, MatIconModule, RestControlsComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   host: { '(window:scroll)': 'onScroll()' }

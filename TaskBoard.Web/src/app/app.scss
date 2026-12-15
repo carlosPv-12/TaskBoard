@@ -253,8 +253,26 @@ $sidebar-width: 248px;
     font-size: 20px;
   }
 
+  .active-link,
+  .active-open {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .active-link {
+    flex: 1;
+    min-width: 0;
+  }
+
   .active-text {
     flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 

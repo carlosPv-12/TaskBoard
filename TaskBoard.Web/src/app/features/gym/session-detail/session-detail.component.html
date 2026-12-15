@@ -6,13 +6,9 @@
 @if (session(); as current) {
   @if (current.status === 'InProgress') {
     <div class="dock">
-      @if (rest.running()) {
-        <div class="rest" role="timer" aria-live="off">
-          <span class="rest-time">{{ rest.text() }}</span>
-          <span class="rest-label">Descanso · {{ rest.label() }}</span>
-          <button mat-button type="button" (click)="rest.stop()">Saltar</button>
-        </div>
-      }
+      <div class="rest" [class.running]="rest.running()">
+        <app-rest-controls [showLabel]="true" />
+      </div>
       <button mat-flat-button class="finish-btn" [disabled]="finishing()" (click)="finish()">
         <mat-icon>flag</mat-icon>
         Terminar entreno · {{ active.elapsedText() }}
