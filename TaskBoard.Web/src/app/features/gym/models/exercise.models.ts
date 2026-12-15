@@ -54,9 +54,10 @@ export const EXERCISE_TYPE_LABELS: Record<ExerciseType, string> = {
 export const MUSCLE_GROUPS = [
   'Pecho',
   'Espalda',
-  'Piernas',
-  'Glúteos',
+  'Cuádriceps',
   'Isquios',
+  'Glúteos',
+  'Gemelos',
   'Hombros',
   'Bíceps',
   'Tríceps',

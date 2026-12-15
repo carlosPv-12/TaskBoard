@@ -7,7 +7,7 @@ public record ProgressionSuggestion(decimal? Weight, int? Reps, string Reason);
 /// <summary>Doble progresión: primero más repeticiones, y al llegar al máximo del rango, más peso.</summary>
 public static class ProgressionAdvisor
 {
-    private static readonly HashSet<string> LegGroups = ["Piernas", "Glúteos", "Isquios"];
+    private static readonly HashSet<string> LegGroups = ["Piernas", "Cuádriceps", "Glúteos", "Isquios", "Gemelos"];
 
     public static decimal Increment(string muscleGroup) => LegGroups.Contains(muscleGroup) ? 5m : 2.5m;
 
