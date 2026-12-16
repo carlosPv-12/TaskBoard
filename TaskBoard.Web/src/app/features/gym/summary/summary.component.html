@@ -1,0 +1,98 @@
+<a mat-button routerLink="/gym/calendar" class="back">
+  <mat-icon>arrow_back</mat-icon>
+  Calendario
+</a>
+
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate" />
+} @else if (error()) {
+  <div class="card center">
+    <mat-icon>search_off</mat-icon>
+    <p>No se pudo cargar el resumen.</p>
+  </div>
+} @else if (summary(); as s) {
+  <header class="hero">
+    <span class="eyebrow">{{ date() | date: "EEEE, d 'de' MMMM y" }}</span>
+    <h2>{{ s.name }}</h2>
+    @if (s.sessionRpe) {
+      <span class="sub">Dureza: {{ s.sessionRpe }} de 10</span>
+    }
+    @if (s.notes) {
+      <span class="sub">{{ s.notes }}</span>
+    }
+  </header>
+
+  <div class="stats">
+    <div class="stat">
+      <span class="value">{{ s.durationMinutes ?? '—' }}<small>{{ s.durationMinutes ? ' min' : '' }}</small></span>
+      <span class="label">duración</span>
+    </div>
+    <div class="stat">
+      <span class="value">{{ s.setsDone }}@if (s.setsTarget) {<small> / {{ s.setsTarget }}</small>}</span>
+      <span class="label">series{{ s.setsTarget ? ' hechas / objetivo' : '' }}</span>
+    </div>
+    <div class="stat">
+      <span class="value">{{ s.volumeKg | number: '1.0-0' }}<small> kg</small></span>
+      <span class="label">volumen efectivo</span>
+    </div>
+    <div class="stat">
+      <span class="value">{{ s.totalReps }}</span>
+      <span class="label">repeticiones</span>
+    </div>
+  </div>
+  <p class="note">
+    Volumen efectivo = lo que cuenta de verdad cada serie (mancuernas ×2, peso corporal más lastre) × repeticiones.
+    @if (s.bodyWeightKg) {
+      Tu peso ese día: {{ s.bodyWeightKg | number: '1.0-1' }} kg.
+    }
+  </p>
+
+  @if (s.records.length > 0) {
+    <section class="card">
+      <h3>Récords nuevos</h3>
+      @for (record of s.records; track record.exerciseId + record.kind) {
+        <div class="record">
+          <mat-icon class="medal">military_tech</mat-icon>
+          <div>
+            <strong>{{ record.exerciseName }}</strong>
+            <span>{{ recordText(record) }}: {{ recordValue(record) }}</span>
+          </div>
+        </div>
+      }
+    </section>
+  }
+
+  @if (s.comparison.length > 0) {
+    <section class="card">
+      <h3>Frente a la última vez ({{ comparedDate() | date: "d 'de' MMMM" }})</h3>
+      @for (c of s.comparison; track c.exerciseId) {
+        <div class="compare">
+          <mat-icon [class]="c.direction">
+            {{ c.direction === 'up' ? 'arrow_upward' : c.direction === 'down' ? 'arrow_downward' : 'remove' }}
+          </mat-icon>
+          <span class="grow">{{ c.exerciseName }}</span>
+          <span class="values">{{ c.previous | number: '1.0-0' }} → {{ c.current | number: '1.0-0' }} {{ c.unit }}</span>
+        </div>
+      }
+    </section>
+  }
+
+  @if (s.muscles.length > 0) {
+    <section class="card">
+      <h3>Músculos trabajados</h3>
+      <p class="note">Series por músculo; los secundarios cuentan media serie.</p>
+      @for (m of s.muscles; track m.muscle) {
+        <div class="muscle">
+          <span class="name">{{ m.muscle }}</span>
+          <span class="bar"><span [style.width.%]="(m.sets / maxMuscleSets()) * 100"></span></span>
+          <span class="count">{{ m.sets | number: '1.0-1' }}</span>
+        </div>
+      }
+    </section>
+  }
+
+  <a mat-stroked-button [routerLink]="['/gym/sessions', s.sessionId]">
+    <mat-icon>edit</mat-icon>
+    Ver y editar las series
+  </a>
+}

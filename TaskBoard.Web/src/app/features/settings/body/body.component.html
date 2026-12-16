@@ -1,0 +1,109 @@
+<section class="settings">
+  <a class="back" routerLink="/settings"><mat-icon>chevron_left</mat-icon>Ajustes</a>
+  <h1>Mi cuerpo</h1>
+
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" />
+  } @else if (loadError()) {
+    <div class="notice warn">
+      <mat-icon>cloud_off</mat-icon>
+      <p>No se pudieron cargar tus medidas.</p>
+      <button mat-stroked-button (click)="load()">Reintentar</button>
+    </div>
+  } @else {
+    <button mat-flat-button class="add" (click)="openMeasurement(null)">
+      <mat-icon>add</mat-icon>
+      Apuntar medidas
+    </button>
+
+    <div class="metrics">
+      @for (metric of metrics(); track metric.label) {
+        <div class="metric">
+          <span class="metric-label">{{ metric.label }}</span>
+          <span class="metric-value">{{ metric.value }}</span>
+          <span class="metric-help">{{ metric.help }}</span>
+        </div>
+      }
+    </div>
+
+    @if (profileIncomplete()) {
+      <p class="group-footer">
+        <mat-icon>info</mat-icon>
+        Completa sexo, fecha de nacimiento, altura y actividad (abajo) para ver las calorías.
+      </p>
+    }
+
+    @if (chartData().labels?.length) {
+      <h2 class="group-title">Peso</h2>
+      <div class="group chart">
+        <canvas baseChart type="line" [data]="chartData()" [options]="chartOptions()"></canvas>
+      </div>
+
+      <h2 class="group-title">Historial</h2>
+      <div class="group">
+        @for (m of measurements(); track m.id) {
+          <button type="button" class="row row-link" (click)="openMeasurement(m)">
+            <span class="row-text">
+              <span class="row-title">{{ m.date | date: "d 'de' MMMM y" }}</span>
+              <span class="row-hint">
+                @if (m.waistCm) {
+                  Cintura {{ m.waistCm | number: '1.0-1' }} cm
+                }
+                @if (m.neckCm) {
+                  · Cuello {{ m.neckCm | number: '1.0-1' }} cm
+                }
+                @if (m.bodyFatPct) {
+                  · Grasa {{ m.bodyFatPct | number: '1.0-1' }} %
+                }
+                {{ m.notes }}
+              </span>
+            </span>
+            <span class="weight">{{ m.weightKg | number: '1.0-2' }} kg</span>
+          </button>
+        }
+      </div>
+    }
+  }
+
+  <h2 class="group-title">Tus datos</h2>
+  <form class="group form" [formGroup]="profileForm" (ngSubmit)="saveProfile()">
+    <mat-button-toggle-group formControlName="sex" hideSingleSelectionIndicator aria-label="Sexo">
+      <mat-button-toggle value="Male">Hombre</mat-button-toggle>
+      <mat-button-toggle value="Female">Mujer</mat-button-toggle>
+    </mat-button-toggle-group>
+    <p class="help">El sexo solo se usa en las fórmulas de grasa y calorías.</p>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Fecha de nacimiento</mat-label>
+      <input matInput type="date" formControlName="birthDate" />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Altura (cm)</mat-label>
+      <input matInput type="number" inputmode="decimal" formControlName="heightCm" />
+      <mat-error>Entre 100 y 250 cm</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Actividad</mat-label>
+      <mat-select formControlName="activityLevel">
+        <mat-option [value]="1">1 · Sedentario, sin ejercicio</mat-option>
+        <mat-option [value]="2">2 · Ligero, 1-3 días por semana</mat-option>
+        <mat-option [value]="3">3 · Moderado, 3-5 días por semana</mat-option>
+        <mat-option [value]="4">4 · Alto, 6-7 días por semana</mat-option>
+        <mat-option [value]="5">5 · Muy alto, trabajo físico y entreno</mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Objetivo</mat-label>
+      <mat-select formControlName="goal">
+        <mat-option value="GainMuscle">Ganar músculo</mat-option>
+        <mat-option value="Maintain">Mantenerme</mat-option>
+        <mat-option value="LoseFat">Perder grasa</mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <button mat-flat-button type="submit">Guardar datos</button>
+  </form>
+</section>

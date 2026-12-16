@@ -13,6 +13,12 @@
       <header class="panel-header">
         <h2>Ejercicios</h2>
         <p>{{ exercises().length }} en el catálogo · pulsa uno para editarlo o eliminarlo</p>
+        @if (exercises().length > 0) {
+          <button mat-stroked-button type="button" (click)="classify()">
+            <mat-icon>auto_fix_high</mat-icon>
+            Clasificar cómo se cargan
+          </button>
+        }
       </header>
 
       <form class="exercise-form" [formGroup]="exerciseForm" (ngSubmit)="createExercise()">
@@ -129,6 +135,13 @@
         (save)="saveRoutine($event)"
         (cancelEdit)="cancelEditRoutine()" />
 
+      @if (archivedCount() > 0) {
+        <button mat-button type="button" class="archived-toggle" (click)="showArchived.set(!showArchived())">
+          <mat-icon>{{ showArchived() ? 'visibility_off' : 'archive' }}</mat-icon>
+          {{ showArchived() ? 'Ocultar archivadas' : 'Ver archivadas (' + archivedCount() + ')' }}
+        </button>
+      }
+
       <div class="routine-list">
         @for (routine of sortedRoutines(); track routine.id) {
           <article
@@ -139,9 +152,20 @@
               <div class="routine-info">
                 <h3>{{ routine.name }}</h3>
                 <span class="meta">
+                  @if (routine.color) {
+                    <span class="color-dot" [style.background]="routine.color"></span>
+                  }
+                  @if (dayName(routine.dayOfWeek); as day) {
+                    <strong>{{ day }}</strong> ·
+                  }
                   {{ routine.exercises.length }} {{ routine.exercises.length === 1 ? 'ejercicio' : 'ejercicios' }}
-                  · creada el {{ routine.createdAt | date: 'd MMM y' }}
+                  @if (routine.isArchived) {
+                    · archivada
+                  }
                 </span>
+                @if (routine.description) {
+                  <span class="meta">{{ routine.description }}</span>
+                }
               </div>
               <button
                 mat-icon-button
@@ -155,6 +179,17 @@
                   <mat-icon>edit</mat-icon>
                   <span>Editar rutina</span>
                 </button>
+                @if (routine.isArchived) {
+                  <button mat-menu-item (click)="setArchived(routine, false)">
+                    <mat-icon>unarchive</mat-icon>
+                    <span>Recuperar</span>
+                  </button>
+                } @else {
+                  <button mat-menu-item (click)="setArchived(routine, true)">
+                    <mat-icon>archive</mat-icon>
+                    <span>Archivar</span>
+                  </button>
+                }
                 <button mat-menu-item class="danger" (click)="deleteRoutine(routine)">
                   <mat-icon>delete</mat-icon>
                   <span>Eliminar rutina</span>
@@ -167,6 +202,12 @@
                 <li>
                   <span class="n">{{ $index + 1 }}</span>
                   {{ item.exerciseName }}
+                  @if (targetText(item); as target) {
+                    <span class="target">{{ target }}</span>
+                  }
+                  @if (item.supersetGroup) {
+                    <span class="target">· superserie {{ item.supersetGroup }}</span>
+                  }
                   @if (item.exerciseType === 'Time') {
                     <mat-icon class="type-icon" aria-label="Ejercicio de tiempo">timer</mat-icon>
                   }

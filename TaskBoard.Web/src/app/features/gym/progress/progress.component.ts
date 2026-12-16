@@ -114,7 +114,7 @@ export class ProgressComponent {
         ]
       : [
           { value: 'weight', label: 'Peso máximo', description: 'Peso máximo por día' },
-          { value: 'volume', label: 'Volumen', description: 'Volumen total por día (peso × reps)' }
+          { value: 'volume', label: 'Volumen', description: 'Volumen total por día (carga efectiva × reps)' }
         ]
   );
 

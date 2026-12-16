@@ -6,7 +6,10 @@ import {
   AddSessionExerciseRequest,
   CreateWorkoutSessionRequest,
   CreateWorkoutSetRequest,
+  FinishSessionRequest,
   SessionExercise,
+  SessionSummary,
+  StartSessionRequest,
   UpdateWorkoutSessionRequest,
   WorkoutSession,
   WorkoutSet
@@ -31,6 +34,24 @@ export class WorkoutSessionService {
 
   create(request: CreateWorkoutSessionRequest): Observable<WorkoutSession> {
     return this.http.post<WorkoutSession>(this.baseUrl, request);
+  }
+
+  /** Empieza un entreno en curso. 409 si ya hay uno (con activeSessionId en el cuerpo). */
+  start(request: StartSessionRequest): Observable<WorkoutSession> {
+    return this.http.post<WorkoutSession>(`${this.baseUrl}/start`, request);
+  }
+
+  /** El entreno en curso, o null si no hay (la API responde 204). */
+  getActive(): Observable<WorkoutSession | null> {
+    return this.http.get<WorkoutSession | null>(`${this.baseUrl}/active`);
+  }
+
+  finish(id: number, request: FinishSessionRequest): Observable<SessionSummary> {
+    return this.http.post<SessionSummary>(`${this.baseUrl}/${id}/finish`, request);
+  }
+
+  getSummary(id: number): Observable<SessionSummary> {
+    return this.http.get<SessionSummary>(`${this.baseUrl}/${id}/summary`);
   }
 
   update(id: number, request: UpdateWorkoutSessionRequest): Observable<void> {

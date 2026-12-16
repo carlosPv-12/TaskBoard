@@ -1,0 +1,59 @@
+<h2 mat-dialog-title>{{ data.measurement ? 'Editar medidas' : 'Apuntar medidas' }}</h2>
+
+<form [formGroup]="form" (ngSubmit)="submit()">
+  <mat-dialog-content class="content">
+    <mat-form-field appearance="outline" class="wide">
+      <mat-label>Fecha</mat-label>
+      <input matInput type="date" formControlName="date" [max]="today" />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="wide">
+      <mat-label>Peso (kg)</mat-label>
+      <input matInput type="number" inputmode="decimal" step="0.1" formControlName="weightKg" />
+      <mat-error>Entre 30 y 300 kg</mat-error>
+    </mat-form-field>
+
+    <p class="help wide">El resto es opcional. Con cintura y cuello se estima tu % de grasa.</p>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Cintura (cm)</mat-label>
+      <input matInput type="number" inputmode="decimal" step="0.5" formControlName="waistCm" />
+      <mat-hint>A la altura del ombligo</mat-hint>
+      <mat-error>Entre 40 y 250</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Cuello (cm)</mat-label>
+      <input matInput type="number" inputmode="decimal" step="0.5" formControlName="neckCm" />
+      <mat-hint>Bajo la nuez</mat-hint>
+      <mat-error>Entre 20 y 80</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Cadera (cm)</mat-label>
+      <input matInput type="number" inputmode="decimal" step="0.5" formControlName="hipCm" />
+      <mat-hint>Solo se usa en mujeres</mat-hint>
+      <mat-error>Entre 50 y 250</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Grasa (%)</mat-label>
+      <input matInput type="number" inputmode="decimal" step="0.1" formControlName="bodyFatPct" />
+      <mat-hint>Si tu báscula lo da</mat-hint>
+      <mat-error>Entre 2 y 70</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="wide">
+      <mat-label>Notas</mat-label>
+      <input matInput formControlName="notes" maxlength="500" />
+    </mat-form-field>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    @if (data.measurement) {
+      <button mat-button type="button" class="delete" (click)="remove()">Borrar</button>
+    }
+    <button mat-button type="button" mat-dialog-close>Cancelar</button>
+    <button mat-flat-button type="submit">Guardar</button>
+  </mat-dialog-actions>
+</form>

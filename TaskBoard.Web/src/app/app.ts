@@ -8,6 +8,8 @@ import { MatIconModule, MatIconRegistry } from '@angular/material/icon';
 import { AuthService } from './core/auth/auth.service';
 import { NativeService } from './core/native/native.service';
 import { NotificationService } from './core/notifications/notification.service';
+import { ActiveSessionService } from './features/gym/services/active-session.service';
+import { RestControlsComponent } from './features/gym/rest-controls/rest-controls.component';
 
 type Section = 'tasks' | 'habits' | 'gym';
 
@@ -20,7 +22,7 @@ interface NavItem {
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatButtonModule, MatIconModule],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatButtonModule, MatIconModule, RestControlsComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   host: { '(window:scroll)': 'onScroll()' }
@@ -28,6 +30,7 @@ interface NavItem {
 export class App {
   protected readonly auth = inject(AuthService);
   protected readonly native = inject(NativeService);
+  protected readonly activeSession = inject(ActiveSessionService);
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
 
@@ -47,6 +50,12 @@ export class App {
     ),
     { initialValue: this.router.url }
   );
+
+  /** La barra "en curso" sobra dentro del propio entreno. */
+  protected readonly onActiveSession = computed(() => {
+    const id = this.activeSession.session()?.id;
+    return id !== undefined && new RegExp(`^/gym/sessions/${id}(\\?|$)`).test(this.url());
+  });
 
   private readonly section = computed(
     () => this.navItems.find(item => this.url().startsWith(item.path))?.section ?? null

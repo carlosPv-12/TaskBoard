@@ -22,6 +22,52 @@ namespace TaskBoard.Api.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("TaskBoard.Api.Models.BodyMeasurement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("BodyFatPct")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("decimal(4,1)");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("HipCm")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("decimal(5,1)");
+
+                    b.Property<decimal?>("NeckCm")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("decimal(5,1)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("WaistCm")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("decimal(5,1)");
+
+                    b.Property<decimal>("WeightKg")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("BodyMeasurements");
+                });
+
             modelBuilder.Entity("TaskBoard.Api.Models.Exercise", b =>
                 {
                     b.Property<int>("Id")
@@ -30,6 +76,19 @@ namespace TaskBoard.Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<decimal?>("BodyweightFactor")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("decimal(4,2)");
+
+                    b.Property<bool>("IsUnilateral")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("LoadConfigured")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("LoadMode")
+                        .HasColumnType("int");
+
                     b.Property<string>("MuscleGroup")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -37,6 +96,11 @@ namespace TaskBoard.Api.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SecondaryMuscleGroups")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<int>("Type")
                         .HasColumnType("int");
@@ -187,8 +251,22 @@ namespace TaskBoard.Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Color")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<int?>("DayOfWeek")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -215,10 +293,35 @@ namespace TaskBoard.Api.Migrations
                     b.Property<int>("ExerciseId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Notes")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
                     b.Property<int>("Order")
                         .HasColumnType("int");
 
+                    b.Property<int?>("RestSeconds")
+                        .HasColumnType("int");
+
                     b.Property<int>("RoutineId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("SupersetGroup")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TargetRepsMax")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TargetRepsMin")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TargetRir")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TargetSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TargetSets")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
@@ -241,7 +344,32 @@ namespace TaskBoard.Api.Migrations
                     b.Property<int>("ExerciseId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Notes")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
                     b.Property<int>("Order")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("RestSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("SupersetGroup")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TargetRepsMax")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TargetRepsMin")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TargetRir")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TargetSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TargetSets")
                         .HasColumnType("int");
 
                     b.Property<int>("WorkoutSessionId")
@@ -332,6 +460,44 @@ namespace TaskBoard.Api.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("TaskBoard.Api.Models.UserProfile", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ActivityLevel")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("BirthDate")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("Goal")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("GymHabitId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("HeightCm")
+                        .HasPrecision(5, 1)
+                        .HasColumnType("decimal(5,1)");
+
+                    b.Property<int?>("Sex")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("UserProfiles");
+                });
+
             modelBuilder.Entity("TaskBoard.Api.Models.WorkoutSession", b =>
                 {
                     b.Property<int>("Id")
@@ -340,13 +506,30 @@ namespace TaskBoard.Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<decimal?>("BodyWeightKg")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date");
 
                     b.Property<int?>("DurationMinutes")
                         .HasColumnType("int");
 
-                    b.Property<int?>("RoutineId")
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int?>("SessionRpe")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Status")
                         .HasColumnType("int");
 
                     b.Property<int>("UserId")
@@ -354,9 +537,7 @@ namespace TaskBoard.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("RoutineId");
-
-                    b.HasIndex("UserId");
+                    b.HasIndex("UserId", "Status");
 
                     b.ToTable("WorkoutSessions");
                 });
@@ -387,6 +568,9 @@ namespace TaskBoard.Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("CreatedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<decimal?>("DistanceKm")
                         .HasPrecision(7, 2)
                         .HasColumnType("decimal(7,2)");
@@ -412,6 +596,17 @@ namespace TaskBoard.Api.Migrations
                     b.HasIndex("SessionExerciseId");
 
                     b.ToTable("WorkoutSets");
+                });
+
+            modelBuilder.Entity("TaskBoard.Api.Models.BodyMeasurement", b =>
+                {
+                    b.HasOne("TaskBoard.Api.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("TaskBoard.Api.Models.Exercise", b =>
@@ -538,19 +733,24 @@ namespace TaskBoard.Api.Migrations
                     b.Navigation("TaskItem");
                 });
 
-            modelBuilder.Entity("TaskBoard.Api.Models.WorkoutSession", b =>
+            modelBuilder.Entity("TaskBoard.Api.Models.UserProfile", b =>
                 {
-                    b.HasOne("TaskBoard.Api.Models.Routine", "Routine")
-                        .WithMany()
-                        .HasForeignKey("RoutineId");
-
                     b.HasOne("TaskBoard.Api.Models.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("Routine");
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("TaskBoard.Api.Models.WorkoutSession", b =>
+                {
+                    b.HasOne("TaskBoard.Api.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("User");
                 });

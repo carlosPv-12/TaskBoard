@@ -16,7 +16,14 @@
             · {{ totalDistance() | number: '1.0-2' }} km
           }
         } @else {
-          · {{ totalVolume() | number: '1.0-1' }} kg de volumen
+          @if (loadMode() === 'RepsOnly' || needsBodyWeight()) {
+            · {{ totalReps() }} repeticiones
+          } @else {
+            · {{ totalVolume() | number: '1.0-1' }} kg de volumen
+          }
+          @if (item().isUnilateral) {
+            · por lado
+          }
         }
       </span>
     </div>
@@ -24,7 +31,7 @@
       <mat-icon>more_vert</mat-icon>
     </button>
     <mat-menu #menu="matMenu" xPosition="before">
-      <a mat-menu-item routerLink="/gym/progress" [queryParams]="{ exercise: item().exerciseId }">
+      <a mat-menu-item routerLink="/gym/progress" [queryParams]="{ tab: 'exercise', exercise: item().exerciseId }">
         <mat-icon>show_chart</mat-icon>
         <span>Ver progreso</span>
       </a>
@@ -34,6 +41,23 @@
       </button>
     </mat-menu>
   </header>
+
+  @if (target() || item().notes || item().supersetGroup) {
+    <p class="target-line">
+      @if (target()) {
+        <strong>Objetivo: {{ target() }}</strong>
+      }
+      @if (item().supersetGroup) {
+        · superserie {{ item().supersetGroup }}
+      }
+      @if (item().notes) {
+        · {{ item().notes }}
+      }
+    </p>
+  }
+  @if (item().suggestionReason && item().sets.length === 0) {
+    <p class="target-line">Sugerido: {{ item().suggestedWeight ?? '' }}{{ item().suggestedWeight !== null ? ' kg × ' : '' }}{{ item().suggestedReps }} · {{ item().suggestionReason }}</p>
+  }
 
   @if (item().sets.length > 0) {
     <table class="sets">
@@ -49,9 +73,13 @@
               <th>Peso</th>
             }
           } @else {
-            <th>Peso</th>
+            @if (loadMode() !== 'RepsOnly') {
+              <th>{{ loadMode() === 'Bodyweight' ? 'Lastre' : 'Peso' }}</th>
+            }
             <th>Reps</th>
-            <th>Volumen</th>
+            @if (loadMode() !== 'RepsOnly') {
+              <th>Volumen</th>
+            }
           }
           <th><span class="sr-only">Acciones</span></th>
         </tr>
@@ -74,9 +102,13 @@
                 <td>{{ set.weight ? (set.weight | number: '1.0-2') + ' kg' : '—' }}</td>
               }
             } @else {
-              <td>{{ set.weight ? (set.weight | number: '1.0-2') + ' kg' : 'Corporal' }}</td>
+              @if (loadMode() !== 'RepsOnly') {
+                <td>{{ set.weight ? (set.weight | number: '1.0-2') + ' kg' : '—' }}</td>
+              }
               <td>{{ set.reps }}</td>
-              <td class="muted">{{ (set.weight ?? 0) * (set.reps ?? 0) | number: '1.0-1' }}</td>
+              @if (loadMode() !== 'RepsOnly') {
+                <td class="muted">{{ set.effectiveLoadKg === null ? '—' : (set.volumeKg | number: '1.0-1') }}</td>
+              }
             }
             <td class="actions">
               <button
@@ -96,6 +128,41 @@
   }
 
   @if (isTime()) {
+    <div class="stopwatch" [class.running]="running()" [class.warning]="running() && sw.warning()">
+      @if (running(); as run) {
+        <div class="sw-time" role="timer">{{ sw.displayText() }}</div>
+        <div class="sw-caption">
+          {{ run.countdown ? 'Cuenta atrás de ' + run.countdown + ' s' : 'Cronómetro' }}
+          @if (item().isUnilateral) {
+            · lado {{ run.side }} de 2
+          }
+        </div>
+        <button mat-flat-button type="button" class="sw-main" (click)="stopStopwatch()">
+          <mat-icon>stop</mat-icon> Parar y guardar
+        </button>
+      } @else if (pendingSide()) {
+        <div class="sw-caption">Lado 1 guardado</div>
+        <button mat-flat-button type="button" class="sw-main" (click)="startStopwatch(2)" [disabled]="busy() || otherRunning()">
+          <mat-icon>swap_horiz</mat-icon> Ahora el otro lado
+        </button>
+        <button mat-button type="button" (click)="pendingSide.set(null)">Terminar aquí</button>
+      } @else {
+        @if (item().targetSeconds) {
+          <label class="sw-toggle">
+            <input type="checkbox" [checked]="useCountdown()" (change)="useCountdown.set($any($event.target).checked)" />
+            Cuenta atrás de {{ item().targetSeconds }} s
+          </label>
+        }
+        <button mat-flat-button type="button" class="sw-main" (click)="startStopwatch(1)" [disabled]="busy() || otherRunning()">
+          <mat-icon>play_arrow</mat-icon> Empezar
+        </button>
+        @if (otherRunning()) {
+          <p class="sw-caption">Hay otro cronómetro en marcha.</p>
+        }
+      }
+    </div>
+
+    <p class="sw-or">o apunta el tiempo a mano</p>
     <form class="set-form time" [formGroup]="timeForm" (ngSubmit)="submit()">
       <div class="duration-group">
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="field">
@@ -126,22 +193,38 @@
     }
   } @else {
     <form class="set-form" [formGroup]="strengthForm" (ngSubmit)="submit()">
-      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="field">
-        <mat-label>Peso (kg)</mat-label>
-        <input matInput type="number" formControlName="weight" min="0" max="1000" step="0.5" inputmode="decimal" />
-      </mat-form-field>
-      <span class="times" aria-hidden="true">×</span>
+      @if (loadMode() !== 'RepsOnly') {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="field">
+          <mat-label>{{ weightLabel() }}</mat-label>
+          <!-- inputmode "text" en peso corporal: el teclado decimal no deja escribir el signo menos -->
+          <input
+            matInput
+            type="number"
+            formControlName="weight"
+            step="0.5"
+            [placeholder]="weightPlaceholder()"
+            [attr.inputmode]="loadMode() === 'Bodyweight' ? 'text' : 'decimal'" />
+        </mat-form-field>
+        <span class="times" aria-hidden="true">×</span>
+      }
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="field">
         <mat-label>Reps</mat-label>
-        <input matInput type="number" formControlName="reps" min="1" max="100" step="1" inputmode="numeric" />
+        <input matInput type="number" formControlName="reps" min="1" max="100" step="1" inputmode="numeric" [placeholder]="repsPlaceholder()" />
       </mat-form-field>
       <button mat-flat-button type="submit" class="add-set" [disabled]="busy()">
         <mat-icon>add</mat-icon> Serie
       </button>
     </form>
 
-    @if (strengthForm.touched && strengthForm.invalid) {
-      <p class="form-error">Peso de 0 a 1000 kg (0 = peso corporal) y de 1 a 100 repeticiones.</p>
+    @if (weightError() || (strengthForm.touched && strengthForm.invalid)) {
+      <p class="form-error">Indica el peso (hasta 1000 kg) y de 1 a 100 repeticiones.</p>
+    }
+    @if (needsBodyWeight()) {
+      <p class="load-hint">
+        <a routerLink="/settings/body">Apunta tu peso en Mi cuerpo</a> para calcular la carga.
+      </p>
+    } @else if (loadHint(); as hint) {
+      <p class="load-hint">{{ hint }}</p>
     }
   }
 </article>

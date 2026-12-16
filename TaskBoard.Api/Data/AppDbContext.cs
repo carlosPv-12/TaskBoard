@@ -23,6 +23,8 @@ public class AppDbContext : DbContext
     public DbSet<WorkoutSessionRoutine> WorkoutSessionRoutines { get; set; }
     public DbSet<RefreshToken> RefreshTokens { get; set; }
     public DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
+    public DbSet<UserProfile> UserProfiles { get; set; }
+    public DbSet<BodyMeasurement> BodyMeasurements { get; set; }
 
    protected override void OnModelCreating(ModelBuilder modelBuilder)
 {
@@ -44,6 +46,53 @@ public class AppDbContext : DbContext
             .WithMany()
             .HasForeignKey(r => r.UserId)
             .OnDelete(DeleteBehavior.Cascade);
+    });
+
+    modelBuilder.Entity<UserProfile>(entity =>
+    {
+        entity.HasIndex(p => p.UserId).IsUnique(); // un perfil por usuario
+        entity.Property(p => p.HeightCm).HasPrecision(5, 1);
+        entity.HasOne(p => p.User)
+            .WithMany()
+            .HasForeignKey(p => p.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+    });
+
+    modelBuilder.Entity<BodyMeasurement>(entity =>
+    {
+        entity.HasIndex(m => new { m.UserId, m.Date }).IsUnique(); // una medición por día
+        entity.Property(m => m.WeightKg).HasPrecision(5, 2);
+        entity.Property(m => m.WaistCm).HasPrecision(5, 1);
+        entity.Property(m => m.NeckCm).HasPrecision(5, 1);
+        entity.Property(m => m.HipCm).HasPrecision(5, 1);
+        entity.Property(m => m.BodyFatPct).HasPrecision(4, 1);
+        entity.Property(m => m.Notes).HasMaxLength(500);
+        entity.HasOne(m => m.User)
+            .WithMany()
+            .HasForeignKey(m => m.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+    });
+
+    modelBuilder.Entity<Routine>(entity =>
+    {
+        entity.Property(r => r.Description).HasMaxLength(300);
+        entity.Property(r => r.Color).HasMaxLength(20);
+    });
+
+    modelBuilder.Entity<WorkoutSession>(entity =>
+    {
+        entity.Property(s => s.Notes).HasMaxLength(1000);
+        entity.Property(s => s.BodyWeightKg).HasPrecision(5, 2);
+        entity.HasIndex(s => new { s.UserId, s.Status });
+    });
+
+    modelBuilder.Entity<RoutineExercise>().Property(re => re.Notes).HasMaxLength(300);
+    modelBuilder.Entity<SessionExercise>().Property(se => se.Notes).HasMaxLength(300);
+
+    modelBuilder.Entity<Exercise>(entity =>
+    {
+        entity.Property(e => e.BodyweightFactor).HasPrecision(4, 2);
+        entity.Property(e => e.SecondaryMuscleGroups).HasMaxLength(200);
     });
 
     modelBuilder.Entity<Exercise>()

@@ -2,6 +2,24 @@
   display: block;
 }
 
+.color-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+
+.target {
+  margin-left: 6px;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.archived-toggle {
+  align-self: flex-start;
+}
+
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
@@ -164,8 +182,10 @@
   }
 
   .meta {
+    display: block;
     font: var(--mat-sys-body-small);
     color: var(--mat-sys-on-surface-variant);
+    overflow-wrap: anywhere; // una descripción sin espacios (una URL) no debe ensanchar la pantalla
   }
 }
 
@@ -239,7 +259,7 @@
 
 @media (max-width: 960px) {
   .layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

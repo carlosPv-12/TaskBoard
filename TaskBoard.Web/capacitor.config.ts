@@ -12,6 +12,11 @@ const config: CapacitorConfig = {
   plugins: {
     // La app oculta el splash cuando Angular ha pintado (NativeService); el límite evita
     // que se quede colgado si algo falla al arrancar.
+    // Android 15+ pinta de borde a borde y por defecto el teclado tapa la pantalla en vez de encogerla:
+    // con esto la WebView se redimensiona al salir el teclado (junto a windowSoftInputMode=adjustResize).
+    Keyboard: {
+      resizeOnFullScreen: true
+    },
     SplashScreen: {
       launchAutoHide: true,
       launchShowDuration: 3000

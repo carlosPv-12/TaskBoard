@@ -31,6 +31,54 @@
       </mat-button-toggle-group>
       <span class="type-hint">Solo se puede cambiar si el ejercicio aún no tiene series registradas.</span>
     </div>
+
+    @if (form.controls.type.value === 'Strength') {
+      <div class="type-field">
+        <span class="type-label">Cómo se carga</span>
+        <mat-button-toggle-group
+          formControlName="loadMode"
+          hideSingleSelectionIndicator
+          class="load-modes"
+          aria-label="Cómo se carga">
+          @for (mode of loadModes; track mode.value) {
+            <mat-button-toggle [value]="mode.value">
+              <mat-icon>{{ mode.icon }}</mat-icon>
+              <span>{{ mode.label }}</span>
+            </mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+        <span class="type-hint">
+          @switch (form.controls.loadMode.value) {
+            @case ('External') { Apuntas los kilos totales. }
+            @case ('PerHand') { Apuntas los kilos de una mancuerna. }
+            @case ('Bodyweight') { Apuntas el lastre (en negativo si es ayuda de la máquina). }
+            @case ('RepsOnly') { No hay peso: se cuentan las repeticiones. }
+          }
+        </span>
+      </div>
+
+      @if (form.controls.loadMode.value === 'Bodyweight') {
+        <mat-form-field appearance="outline">
+          <mat-label>Parte del peso corporal</mat-label>
+          <input matInput type="number" inputmode="decimal" step="0.05" min="0" max="1.2" formControlName="bodyweightFactor" />
+          <mat-hint>1 = todo tu peso (dominadas); 0,65 = flexiones</mat-hint>
+          <mat-error>Entre 0 y 1,2</mat-error>
+        </mat-form-field>
+      }
+    }
+
+    <mat-slide-toggle formControlName="isUnilateral">Por lado (las repeticiones son de cada lado)</mat-slide-toggle>
+
+    <div class="type-field">
+      <span class="type-label">Músculos secundarios (cuentan media serie)</span>
+      <mat-chip-listbox formControlName="secondaryMuscleGroups" multiple aria-label="Músculos secundarios">
+        @for (group of muscleGroups; track group) {
+          @if (group !== form.controls.muscleGroup.value) {
+            <mat-chip-option [value]="group">{{ group }}</mat-chip-option>
+          }
+        }
+      </mat-chip-listbox>
+    </div>
   </mat-dialog-content>
 
   <mat-dialog-actions align="end">

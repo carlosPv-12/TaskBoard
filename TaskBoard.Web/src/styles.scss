@@ -303,3 +303,33 @@ a {
     scroll-behavior: auto !important;
   }
 }
+
+// ── Móvil: nada de anchos mínimos que desborden ─────────────────────────
+// Material fuerza 180 px de mínimo en el interior de cada campo; en filas con varios campos (min/seg, peso × reps,
+// medidas) eso supera el ancho de un móvil de 360 px y la página se desplaza hacia los lados.
+.mat-mdc-form-field-infix {
+  width: auto !important;
+  min-width: 0 !important;
+}
+
+// Los campos nunca pasan del ancho de su contenedor
+.mat-mdc-form-field {
+  max-width: 100%;
+}
+
+// Textos largos sin espacios (URLs, nombres): se parten en vez de ensanchar la pantalla
+h1, h2, h3, h4, p, li, td, th {
+  overflow-wrap: anywhere;
+}
+
+// Android (WebView/Chrome) agranda el texto de bloques anchos ("font boosting") cuando la página es más ancha
+// que la pantalla; con esto el tamaño de letra es siempre el definido.
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+// Un campo de texto con menos de 16 px hace que iOS (y algunos navegadores) amplíen la pantalla al tocarlo
+input, select, textarea {
+  font-size: max(16px, 1em);
+}

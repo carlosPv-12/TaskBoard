@@ -1,5 +1,5 @@
 import { Component, WritableSignal, computed, inject, signal, viewChild } from '@angular/core';
-import { DatePipe } from '@angular/common';
+
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, filter, finalize, forkJoin, map, switchMap, tap } from 'rxjs';
@@ -20,10 +20,18 @@ import {
 } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { normalizeText } from '../../../shared/utils/normalize-text';
 import { ExerciseDialogComponent, ExerciseDialogData } from '../exercise-dialog/exercise-dialog.component';
+import { ClassifyDialogComponent } from '../classify-dialog/classify-dialog.component';
+import { WEEKDAY_NAMES, targetText } from '../utils/target-text';
 import { RoutineBuilderComponent } from '../routine-builder/routine-builder.component';
 import { ExerciseService } from '../services/exercise.service';
 import { RoutineService } from '../services/routine.service';
-import { Exercise, ExerciseType, MUSCLE_GROUPS, UpdateExerciseRequest } from '../models/exercise.models';
+import {
+  Exercise,
+  ExerciseClassification,
+  ExerciseType,
+  MUSCLE_GROUPS,
+  UpdateExerciseRequest
+} from '../models/exercise.models';
 import { CreateRoutineRequest, Routine } from '../models/routine.models';
 
 interface ExerciseGroup {
@@ -35,7 +43,6 @@ interface ExerciseGroup {
   selector: 'app-routines',
   imports: [
     ReactiveFormsModule,
-    DatePipe,
     MatButtonModule,
     MatButtonToggleModule,
     MatFormFieldModule,
@@ -104,9 +111,18 @@ export class RoutinesComponent {
       .map(([group, exercises]) => ({ group, exercises }));
   });
 
+  /** Las archivadas se ocultan salvo que se pida verlas. */
+  readonly showArchived = signal(false);
+  readonly archivedCount = computed(() => this.routines().filter(r => r.isArchived).length);
+
   readonly sortedRoutines = computed(() =>
-    [...this.routines()].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    [...this.routines()]
+      .filter(r => this.showArchived() || !r.isArchived)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   );
+
+  protected readonly targetText = targetText;
+  protected readonly dayName = (day: number | null) => (day ? WEEKDAY_NAMES[day] : null);
 
   constructor() {
     this.load();
@@ -164,6 +180,36 @@ export class RoutinesComponent {
       });
   }
 
+  /** Propone cómo se carga cada ejercicio sin revisar; solo se guarda si se confirma. */
+  classify(): void {
+    this.exerciseService.autoClassify(true).subscribe({
+      next: changes => {
+        if (changes.length === 0) {
+          this.notify('No hay ejercicios que clasificar.');
+          return;
+        }
+        this.dialog
+          .open<ClassifyDialogComponent, ExerciseClassification[], boolean>(ClassifyDialogComponent, {
+            width: '460px',
+            data: changes
+          })
+          .afterClosed()
+          .pipe(
+            filter(confirmed => confirmed === true),
+            switchMap(() => this.exerciseService.autoClassify(false))
+          )
+          .subscribe({
+            next: applied => {
+              this.notify(`${applied.length} ejercicios clasificados`);
+              this.load();
+            },
+            error: () => this.notify('No se pudo clasificar.')
+          });
+      },
+      error: () => this.notify('No se pudo clasificar.')
+    });
+  }
+
   editExercise(exercise: Exercise): void {
     const otherNames = this.exercises()
       .filter(e => e.id !== exercise.id)
@@ -179,11 +225,10 @@ export class RoutinesComponent {
         // undefined = el usuario canceló
         filter((request): request is UpdateExerciseRequest => request !== undefined),
         // Si no cambió nada, no se llama al backend
-        filter(
-          request =>
-            request.name !== exercise.name ||
-            request.muscleGroup !== exercise.muscleGroup ||
-            request.type !== exercise.type
+        filter(request =>
+          Object.entries(request).some(
+            ([key, value]) => JSON.stringify(value) !== JSON.stringify(exercise[key as keyof Exercise])
+          )
         ),
         tap(() => this.setIn(this.busyExerciseIds, exercise.id, true)),
         switchMap(request => this.exerciseService.update(exercise.id, request).pipe(map(() => request))),
@@ -284,6 +329,20 @@ export class RoutinesComponent {
     this.builder().reset();
   }
 
+  setArchived(routine: Routine, archived: boolean): void {
+    this.setIn(this.deletingRoutineIds, routine.id, true);
+    this.routineService
+      .archive(routine.id, archived)
+      .pipe(finalize(() => this.setIn(this.deletingRoutineIds, routine.id, false)))
+      .subscribe({
+        next: updated => {
+          this.routines.update(list => list.map(r => (r.id === updated.id ? updated : r)));
+          this.notify(archived ? `"${routine.name}" archivada` : `"${routine.name}" recuperada`);
+        },
+        error: () => this.notify('No se pudo cambiar la rutina.')
+      });
+  }
+
   deleteRoutine(routine: Routine): void {
     this.dialog
       .open<ConfirmDialogComponent, ConfirmDialogData, boolean>(ConfirmDialogComponent, {
@@ -310,7 +369,7 @@ export class RoutinesComponent {
         error: (error: HttpErrorResponse) =>
           this.notify(
             error.status === 409
-              ? this.apiError(error, 'Esta rutina ya se usó en algún entreno y no se puede eliminar.')
+              ? 'Esta rutina ya se usó en entrenos y no se puede eliminar. Puedes archivarla.'
               : 'No se pudo eliminar la rutina.',
             6000
           )
