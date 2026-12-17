@@ -1,4 +1,5 @@
 bin/
+releases/
 obj/
 .vs/
 *.user

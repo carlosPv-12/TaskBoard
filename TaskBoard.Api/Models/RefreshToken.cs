@@ -19,4 +19,16 @@ public class RefreshToken
 
     /// <summary>Hash del token que lo sustituyó al rotar (trazabilidad de la cadena).</summary>
     public string? ReplacedByTokenHash { get; set; }
+
+    /// <summary>Instalación (navegador o APK) a la que está ligado. Vacío en sesiones antiguas.</summary>
+    public string? DeviceId { get; set; }
+
+    /// <summary>«App de Android», «Edge en Windows»…</summary>
+    public string? DeviceName { get; set; }
+
+    /// <summary>
+    /// La persona cerró esta sesión (salir, «Cerrar sesión», cambio de contraseña). Presentar un token
+    /// cerrado solo da 401: no es indicio de robo.
+    /// </summary>
+    public DateTime? ClosedAt { get; set; }
 }

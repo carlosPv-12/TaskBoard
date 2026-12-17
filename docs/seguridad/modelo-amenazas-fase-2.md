@@ -43,6 +43,27 @@ Las notas personales del cerebro, el token de GitHub, los datos personales (incl
 | **I** | Capturas pendientes guardadas en el móvil | Cola por cuenta en el almacenamiento de la app, hasta que se envían | Siguen ahí tras cerrar sesión, legibles para quien acceda al dispositivo desbloqueado con herramientas de desarrollo |
 | **R** | No saber quién creó una captura | El archivo lleva su origen (app o conector) y queda el commit; las llamadas con token se registran sin contenido | El mensaje del commit incluye las primeras 50 letras |
 
+## Sesión de la app (ADR 0004)
+
+| STRIDE | Amenaza | Lo que hay | Riesgo que queda |
+| --- | --- | --- | --- |
+| **S** | Usar un refresh token robado | Rotación; ligado al `deviceId`; reutilizar uno viejo cierra todas las sesiones; lista de dispositivos y cierre uno a uno | Con token **y** `deviceId` (acceso al dispositivo o XSS) se puede usar |
+| **S** | Aprovechar la recuperación de respuesta perdida | Solo mismo `deviceId`, sustituto sin usar y menos de 7 días; queda registrado con fecha e IP | El ladrón con ambos datos entra hasta que la app vuelve a renovar |
+| **D** | Un dispositivo antiguo o cerrado echa a los demás | Las sesiones cerradas a propósito no disparan la detección | Un token viejo sin cerrar presentado fuera de las condiciones sigue cerrando todo, a propósito |
+| **R** | No enterarse de un robo | Registro de recuperaciones, reutilizaciones e intentos desde otro dispositivo (90 días) | No avisa: hay que mirarlo |
+
+## Publicación del APK (ADR 0005)
+
+| | Amenaza | Qué se hace | Riesgo que queda |
+| --- | --- | --- | --- |
+| **S/E** | Otra cuenta u otro token publican un APK | Solo la cuenta de `App:OwnerEmail` (o `Brain:OwnerEmail`); un token necesita `app:publish`, que no va en las plantillas de Claude y dura 30 días como máximo | Quien controle tu cuenta puede publicar |
+| **T** | **Con el token robado se publica un APK malicioso** | Certificado fijado (`App__SigningCertSha256`): todos los firmantes de todos los bloques v2/v3 deben ser el tuyo. La firma no se verifica en el servidor: quien ponga tu certificado sin tu clave produce un APK que Android no instala | Puede dejar la descarga rota (un APK que no se instala) hasta borrar `release.json`. La clave de firma sí permite todo: guárdala fuera del servidor |
+| **T** | Engañar al servidor con un bloque distinto del que verá el móvil | Se miran todos los bloques y el final del ZIP se localiza como en Android | Un esquema de firma futuro habría que añadirlo |
+| **T** | Publicar por error un APK equivocado | Se exige paquete, certificado, que no sea de depuración y `versionCode` mayor | — |
+| **D** | Un `versionCode` enorme bloquea las siguientes | Solo tu cuenta publica | Se deshace borrando `release.json` por SSH |
+| **D** | Archivos gigantes o manipulados | Máximo 100 MB, 10 por minuto e IP, manifiesto limitado a 1 MB y bloque de firma a 10 MB, se guardan las 3 últimas | — |
+| **I** | El token queda en el ordenador que publica | Variable de entorno, solo por https, permiso único y 30 días | Sin cifrar en el perfil de Windows |
+
 ## Qué hacer si se sospecha de un token
 Ajustes → Conexiones → Revocar (o cambiar la contraseña, que revoca todos), revisar el uso de los últimos 7 días y, si se han alterado datos, restaurar la copia de la base de datos.
 

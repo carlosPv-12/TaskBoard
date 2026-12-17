@@ -57,6 +57,35 @@ Capturas a 360 px en [capturas/fase-2](capturas/fase-2) (con datos y notas inven
 ## Antes: hito 2.1
 Conector MCP y tokens, horario del día, tareas largas, pestaña de ejercicios y tiempo por tarea, bloque y área. Desplegado y en producción; su guía está en el historial de este archivo y sus decisiones en [ADR 0003](adr/0003-claude-planifica-taskboard-ejecuta.md).
 
+## Después del 2.2: sesión, APK 1.5 y publicación
+
+Fusionado en `main` («Sesión, APK firmado y actualizaciones»). **Sin desplegar.**
+
+- La sesión ya no se pierde con dos pestañas ni con una respuesta perdida ([ADR 0004](adr/0004-renovacion-de-sesion.md)). Sesiones y registro en Ajustes → Conexiones.
+- APK de release firmado, versión 1.5 (`versionCode 6`), y aviso «Hay una versión nueva».
+- Publicación con un comando: `scripts/publicar-apk.ps1` → `POST /api/app/releases` (tu cuenta, con sesión o token `app:publish`). El APK se guarda y se descarga desde la API, que solo admite tu certificado de firma ([ADR 0005](adr/0005-publicacion-del-apk.md)).
+
+### Despliegue
+1. Copia de la base de datos (como arriba, con otro nombre de archivo).
+2. En Coolify, **taskboard-api** → *Persistent Storage* → **Volume Mount** con destino **`/app/releases`**. Añade la variable **`App__SigningCertSha256`** (README, «Una sola vez», dice cómo sacarla).
+3. Despliega **primero la API** (migración `SessionDevices`, solo añade) y después la web.
+4. **Recarga o cierra las pestañas abiertas** de TaskBoard: una con el código antiguo puede pedirte entrar otra vez.
+5. Crea el token «Publicar la app» (30 días), guárdalo en `TASKBOARD_PUBLISH_TOKEN` y ejecuta `.\scripts\publicar-apk.ps1` (README, «Publicar una versión»).
+6. En el móvil, desinstala el APK de depuración, instala el que se descarga de `https://taskboard.capeva26.com/api/app/download/taskboard.apk` y entra. Desde la 1.6, avisará solo.
+
+Las sesiones antiguas salen como «Sesión anterior» hasta que caducan o se renuevan.
+
+### Comprobado
+- `dotnet test`: 150 pruebas. `test:mobile`: 43 por ancho sin desplazamiento horizontal.
+- El script contra la API local, firmando con tu clave: compila, publica, la descarga es idéntica al archivo, una segunda publicación se niega y el APK de depuración se rechaza.
+- Con la huella fijada: tu APK de release entra y una copia firmada con una clave desechable se rechaza.
+- La imagen de la API (sin root) escribe en un volumen nuevo montado en `/app/releases`.
+
+### Sin comprobar
+- La subida y la descarga en producción (a través del proxy de Coolify) y el volumen allí.
+- El release instalado en un móvil y el aviso en un Android real (probado simulando el puente nativo).
+- La sesión en producción durante varios días.
+
 ## SQL de las migraciones
 La API las aplica sola al arrancar. **Haz una copia de la base de datos antes de desplegar.**
 
@@ -727,6 +756,72 @@ IF NOT EXISTS (
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261217183153_BrainNotes', N'10.0.12');
+END;
+
+COMMIT;
+GO
+```
+
+### SessionDevices (fix de sesión): solo columnas y una tabla nuevas
+
+```sql
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217205555_SessionDevices'
+)
+BEGIN
+    ALTER TABLE [RefreshTokens] ADD [ClosedAt] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217205555_SessionDevices'
+)
+BEGIN
+    ALTER TABLE [RefreshTokens] ADD [DeviceId] nvarchar(64) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217205555_SessionDevices'
+)
+BEGIN
+    ALTER TABLE [RefreshTokens] ADD [DeviceName] nvarchar(60) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217205555_SessionDevices'
+)
+BEGIN
+    CREATE TABLE [SecurityEvents] (
+        [Id] int NOT NULL IDENTITY,
+        [UserId] int NOT NULL,
+        [At] datetime2 NOT NULL,
+        [Type] nvarchar(20) NOT NULL,
+        [Device] nvarchar(16) NULL,
+        [Ip] nvarchar(45) NULL,
+        CONSTRAINT [PK_SecurityEvents] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_SecurityEvents_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217205555_SessionDevices'
+)
+BEGIN
+    CREATE INDEX [IX_SecurityEvents_UserId_At] ON [SecurityEvents] ([UserId], [At]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217205555_SessionDevices'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261217205555_SessionDevices', N'10.0.12');
 END;
 
 COMMIT;

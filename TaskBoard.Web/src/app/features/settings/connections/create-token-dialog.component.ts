@@ -10,7 +10,10 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ConnectionService, CreatedApiToken, SCOPES } from './connection.service';
 
-type Template = 'claude' | 'read' | 'custom';
+type Template = 'claude' | 'read' | 'publish' | 'custom';
+
+/** Publicar el APK no es cosa de Claude: ese permiso solo se da a propósito. */
+const CLAUDE_SCOPES = SCOPES.map(s => s.value).filter(v => v !== 'app:publish');
 
 /** Crear un token. Al terminar enseña el token, que no se puede volver a ver. */
 @Component({
@@ -48,6 +51,7 @@ type Template = 'claude' | 'read' | 'custom';
           <mat-select [ngModel]="template()" (ngModelChange)="setTemplate($event)">
             <mat-option value="claude">Conector de Claude (todo)</mat-option>
             <mat-option value="read">Solo lectura</mat-option>
+            <mat-option value="publish">Publicar la app</mat-option>
             <mat-option value="custom">Personalizado</mat-option>
           </mat-select>
         </mat-form-field>
@@ -66,9 +70,12 @@ type Template = 'claude' | 'read' | 'custom';
           <mat-label>Caduca en</mat-label>
           <mat-select [(ngModel)]="days">
             <mat-option [value]="30">30 días</mat-option>
-            <mat-option [value]="90">90 días</mat-option>
-            <mat-option [value]="365">1 año</mat-option>
+            <mat-option [value]="90" [disabled]="publishes()">90 días</mat-option>
+            <mat-option [value]="365" [disabled]="publishes()">1 año</mat-option>
           </mat-select>
+          @if (publishes()) {
+            <mat-hint>Para publicar la app, 30 días como máximo.</mat-hint>
+          }
         </mat-form-field>
 
         @if (error(); as message) {
@@ -112,12 +119,14 @@ export class CreateTokenDialogComponent {
 
   protected readonly scopes = SCOPES;
   protected readonly template = signal<Template>('claude');
-  protected readonly selected = signal<ReadonlySet<string>>(new Set(SCOPES.map(s => s.value)));
+  protected readonly selected = signal<ReadonlySet<string>>(new Set(CLAUDE_SCOPES));
   protected readonly created = signal<CreatedApiToken | null>(null);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly name = signal('Conector Claude');
   protected days = 90;
+
+  protected readonly publishes = computed(() => this.selected().has('app:publish'));
 
   protected readonly canCreate = computed(
     () => this.name().trim().length >= 2 && this.selected().size > 0 && !this.saving()
@@ -126,15 +135,24 @@ export class CreateTokenDialogComponent {
   protected setTemplate(template: Template): void {
     this.template.set(template);
     if (template !== 'custom') {
-      const values = SCOPES.map(s => s.value).filter(v => template === 'claude' || v.endsWith(':read'));
+      const values =
+        template === 'publish'
+          ? ['app:publish']
+          : CLAUDE_SCOPES.filter(v => template === 'claude' || v.endsWith(':read'));
       this.selected.set(new Set(values));
     }
+    this.limitDays();
   }
 
   protected toggle(scope: string): void {
     const next = new Set(this.selected());
     if (!next.delete(scope)) next.add(scope);
     this.selected.set(next);
+    this.limitDays();
+  }
+
+  private limitDays(): void {
+    if (this.publishes()) this.days = 30;
   }
 
   protected create(): void {

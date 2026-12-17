@@ -46,7 +46,8 @@ export const SCOPES: { value: string; label: string }[] = [
   { value: 'gym:read', label: 'Ver gimnasio y cuerpo' },
   { value: 'gym:write', label: 'Cambiar el gimnasio' },
   { value: 'brain:read', label: 'Leer el cerebro' },
-  { value: 'brain:write', label: 'Apuntar en el cerebro' }
+  { value: 'brain:write', label: 'Apuntar en el cerebro' },
+  { value: 'app:publish', label: 'Publicar la app' }
 ];
 
 @Injectable({ providedIn: 'root' })

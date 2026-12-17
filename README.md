@@ -64,9 +64,45 @@ cd android && ./gradlew assembleDebug
 
 El APK queda en `android/app/build/outputs/apk/debug/`. **No uses `npm run build` para el APK**: esa configuración llama a `/api` relativo y la app no conectaría con el servidor.
 
-Firmado de release: copia `android/keystore.properties.example` a `keystore.properties` (ignorado por git), rellénalo y usa `./gradlew assembleRelease`.
+`assembleDebug` sirve para probar. El que se instala y se publica es el **release firmado**.
+
+### Una sola vez
+
+1. **Clave de firma**: créala y apúntala en `TaskBoard.Web/android/keystore.properties` (ignorado por git); el comando está en `keystore.properties.example`. Guarda copia del `.jks` y la contraseña fuera del ordenador.
+2. **Volumen**: en Coolify, recurso **taskboard-api** → *Persistent Storage* → *Volume Mount*, con destino `/app/releases`, y redespliega. Sin él, cada despliegue borra el APK publicado. (Si usas una carpeta del servidor en vez de un volumen: `chown 1654` sobre ella.)
+3. **Cuenta que publica**: la de `Brain__OwnerEmail`. Para usar otra, `App__OwnerEmail`.
+4. **Huella del certificado**: en Coolify, **taskboard-api**, variable `App__SigningCertSha256` (en Docker Compose, `APP_SIGNING_CERT_SHA256`). Sin ella no se puede publicar. Se saca con (pide la contraseña de la clave):
+   ```powershell
+   & "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -list -v -keystore C:\Users\carlos\keystores\taskboard-release.jks -alias taskboard | Select-String 'SHA256:'
+   ```
+   El valor es lo que va detrás de `SHA256:` (con o sin los dos puntos). No es un secreto.
+5. **Token**: Ajustes → Conexiones → Crear token → permisos «Publicar la app». Guárdalo en tu usuario de Windows, sin que quede en el historial de la terminal, y abre una terminal nueva:
+   ```powershell
+   [Environment]::SetEnvironmentVariable('TASKBOARD_PUBLISH_TOKEN', (Read-Host 'Pega el token'), 'User')
+   ```
+   Queda sin cifrar en tu perfil de Windows; si se filtra, revócalo en Conexiones. Dura **30 días como máximo**: cuando caduque, crea otro.
+6. **Móvil**: si tienes instalado el APK de depuración, desinstálalo antes (está firmado con otra clave).
+
+### Publicar una versión
+
+1. En `android/app/build.gradle`, sube `versionCode` (**siempre** mayor que el anterior) y `versionName`. Commit.
+2. Desde la raíz del repositorio:
+   ```powershell
+   .\scripts\publicar-apk.ps1
+   ```
+
+Compila el release, lo sube a `POST /api/app/releases` y queda anunciado. Funciona desde cualquier red, en el ordenador que tenga la clave y el SDK de Android. La API rechaza lo que no sea un APK de release firmado de `com.capeva26.taskboard` con tu certificado ([ADR 0005](docs/adr/0005-publicacion-del-apk.md)), o con un `versionCode` que no sea mayor.
+
+Descarga: `https://taskboard.capeva26.com/api/app/download/taskboard.apk`. Al abrir la app, los móviles con una versión anterior verán «Hay una versión nueva» con el botón Descargar.
+
+**Deshacer una publicación** (no hay endpoint): por SSH, borra `release.json` del volumen; entonces se puede volver a publicar. Los móviles que ya instalaron esa versión necesitan una con `versionCode` mayor.
+
+## Sesión
+
+La sesión se renueva sola y queda ligada a cada instalación ([ADR 0004](docs/adr/0004-renovacion-de-sesion.md)). Los dispositivos abiertos y el registro de seguridad están en Ajustes → Conexiones → Sesiones.
 
 ## Pruebas
 
 - API: `dotnet test TaskBoard.Api.Tests`.
 - Móvil (sin desplazamiento horizontal a 360/390/412 px): con la API en `:5057` y la web en `:4300` (`ng serve --port 4300`), `cd TaskBoard.Web && npm run test:mobile`. Variables: `BASE_URL`, `API_URL`, `TEST_EMAIL`, `TEST_PASSWORD`, `BROWSER_PATH`, `SHOTS_DIR` (guarda capturas a 360 px) y `WIDTHS` (p. ej. `WIDTHS=360`, para ir ancho a ancho). Las pantallas del cerebro necesitan la API apuntando al GitHub simulado.
+- Sesión en el navegador (dos pestañas, respuesta perdida): `node tests/session-refresh.mjs`, con los mismos servidores.

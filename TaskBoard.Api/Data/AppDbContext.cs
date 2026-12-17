@@ -26,6 +26,7 @@ public class AppDbContext : DbContext
     public DbSet<WorkoutSessionRoutine> WorkoutSessionRoutines { get; set; }
     public DbSet<RefreshToken> RefreshTokens { get; set; }
     public DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
+    public DbSet<SecurityEvent> SecurityEvents { get; set; }
     public DbSet<UserProfile> UserProfiles { get; set; }
     public DbSet<BodyMeasurement> BodyMeasurements { get; set; }
     public DbSet<ApiToken> ApiTokens { get; set; }
@@ -106,9 +107,20 @@ public class AppDbContext : DbContext
 
    protected override void OnModelCreating(ModelBuilder modelBuilder)
 {
+    modelBuilder.Entity<SecurityEvent>(entity =>
+    {
+        entity.Property(e => e.Type).HasMaxLength(20);
+        entity.Property(e => e.Device).HasMaxLength(16);
+        entity.Property(e => e.Ip).HasMaxLength(45);
+        entity.HasIndex(e => new { e.UserId, e.At });
+        entity.HasOne<User>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+    });
+
     modelBuilder.Entity<RefreshToken>(entity =>
     {
         entity.Property(r => r.TokenHash).HasMaxLength(64); // SHA-256 en hexadecimal
+            entity.Property(r => r.DeviceId).HasMaxLength(64);
+            entity.Property(r => r.DeviceName).HasMaxLength(60);
         entity.HasIndex(r => r.TokenHash).IsUnique();       // la búsqueda es siempre por hash
         entity.HasOne(r => r.User)
             .WithMany()

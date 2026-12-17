@@ -158,3 +158,56 @@
 ## 2026-12-17 20:10 · Hito 2.2 aprobado
 - Visto bueno de Carlos. Se fusiona en `main`.
 - **Siguiente mejora (aprobada, sin programar):** «semana de descarga» en el widget Plan 2027. Las fechas están en el cerebro, en `10-Plan-2027/Semanas-de-descarga.md`, en el frontmatter (lista `descargas`, cada una con inicio y fin). Resuelve la pregunta pendiente de los bloques G y H.
+
+## 2026-12-17 21:45 · fix/sesion-y-actualizaciones · 1, sesión (diagnóstico, sin arreglar)
+- No son renovaciones en paralelo: con varias peticiones rechazadas a la vez sale una sola (ya estaba resuelto).
+- Reproducido: (a) una segunda pestaña renueva con el refresh token viejo que guarda en memoria; (b) la respuesta de una renovación se pierde y la app reintenta con el viejo. En ambos, pasados 30 s, el servidor lo toma por robo y cierra la sesión en todos los dispositivos.
+- Correcto: la casilla guarda en `localStorage`; ni los tokens personales ni el límite de peticiones afectan a la renovación.
+
+**Pregunta pendiente:** si el servidor debe perdonar la respuesta perdida (reutilizar un token cuyo sustituto nunca se ha usado).
+
+## 2026-12-17 22:04 · fix/sesion-y-actualizaciones · 1, sesión (arreglada)
+**Decisión de Carlos:** A y B, ligando la sesión a un `deviceId` y perdonando solo mismo dispositivo, sustituto sin usar y menos de 7 días.
+
+**Hecho:** servidor y web según [ADR 0004](adr/0004-renovacion-de-sesion.md), Ajustes → Conexiones → Sesiones, migración `SessionDevices` (solo añade). `dotnet test` 134/134; `test:mobile` 43 por ancho sin fallos; `tests/session-refresh.mjs` en el navegador, todo correcto.
+
+**Decisiones técnicas**
+- El `deviceId` va en la cabecera `X-Device-Id`.
+- Un token vigente desde otra instalación se rechaza sin gastarlo.
+- Arreglado de paso: tras cambiar la contraseña, un dispositivo antiguo cerraba también la sesión nueva.
+- El margen de 30 s ya no cubre a otro dispositivo ni a un sustituto anulado.
+
+## 2026-12-17 22:06 · fix/sesion-y-actualizaciones · 2, APK de release
+- Versión 1.5 (`versionCode 6`). `assembleRelease` falla si falta la clave; el comando para crearla está en `android/keystore.properties.example`.
+- Probado con una clave desechable fuera del repositorio (firmado y verificado); clave y APK borrados.
+- El APK instalado hasta ahora es de depuración, firmado con otra clave: para pasar al release hay que desinstalarlo una vez.
+
+## 2026-12-17 22:11 · fix/sesion-y-actualizaciones · 3, aviso de versión
+- `GET /api/app/version` público; la versión se anuncia con `App__Release__VersionCode` y `App__Release__VersionName`.
+- En Android, aviso con «Descargar» y «Ahora no», al abrir y al volver a la app. Probado en el navegador simulando el puente nativo.
+- `/descargas/` en nginx desde una carpeta persistente: el APK no entra en git ni en la imagen.
+- `dotnet test` 138/138; `test:mobile` 43 por ancho sin fallos; README con los pasos para publicar.
+
+**Parado antes de desplegar.** Sin subir ni fusionar.
+
+## 2026-12-17 23:40 · fix/sesion-y-actualizaciones · publicar el APK con un comando
+**Petición de Carlos:** sin `scp`; `POST /api/app/releases`, script y descarga desde la API.
+
+**Hecho:** endpoint, descarga, scope `app:publish`, `scripts/publicar-apk.ps1`; fuera la carpeta `/descargas/` de nginx y las variables `App__Release__*`. Volumen: `/app/releases` en taskboard-api. `dotnet test` 144/144; `test:mobile` 43 por ancho; script probado de punta a punta contra la API local firmando con la clave de Carlos (sin leer `keystore.properties`).
+
+**Decisiones técnicas**
+- «Mi cuenta» es `App:OwnerEmail` o `Brain:OwnerEmail`.
+- El cuerpo de la petición es el APK (PowerShell 5.1 no sube formularios con facilidad).
+- La publicación vive en `release.json` junto al APK: sin migración.
+- Se rechazan APK sin firma, de depuración o de otro paquete.
+
+**Parado antes de desplegar.** Sin subir ni fusionar.
+
+## 2026-12-17 · fix/sesion-y-actualizaciones · certificado fijado y fusión en main
+**Petición de Carlos:** fijar la huella del certificado, `app:publish` solo en tokens de 30 días, fusionar en `main` y push.
+
+**Hecho:** `App__SigningCertSha256`, lectura de los bloques v2/v3, [ADR 0005](adr/0005-publicacion-del-apk.md). `dotnet test` 150/150; probado con el APK de release real y con una copia firmada con otra clave.
+
+**Decisiones técnicas**
+- Se exige la huella en todos los firmantes de todos los bloques: comprobar uno solo se podría esquivar.
+- Sin huella configurada no se publica nada.

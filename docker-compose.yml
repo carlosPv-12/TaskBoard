@@ -42,10 +42,14 @@ services:
       # Cerebro (opcional): sin token o sin dueño queda desconectado
       Brain__GitHubToken: ${BRAIN_GITHUB_TOKEN:-}
       Brain__OwnerEmail: ${BRAIN_OWNER_EMAIL:-}
+      # Huella SHA-256 del certificado de firma del APK (vacía = no se puede publicar)
+      App__SigningCertSha256: ${APP_SIGNING_CERT_SHA256:-}
       Resend__ApiKey: ${RESEND_API_KEY:-}
       # ":-" aplica el valor por defecto si RESEND_FROM no existe o está vacía
       # (vacía sustituiría al valor de appsettings.json y Resend rechazaría el envío)
       Resend__From: "${RESEND_FROM:-TaskBoard <onboarding@resend.dev>}"
+    volumes:
+      - api-releases:/app/releases          # el APK publicado
     depends_on:
       db:
         condition: service_healthy
@@ -65,4 +69,5 @@ services:
     restart: unless-stopped
 
 volumes:
+  api-releases:
   mssql-data:
