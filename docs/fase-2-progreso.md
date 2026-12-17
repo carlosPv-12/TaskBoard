@@ -176,3 +176,8 @@
 - Un token vigente desde otra instalación se rechaza sin gastarlo.
 - Arreglado de paso: tras cambiar la contraseña, un dispositivo antiguo cerraba también la sesión nueva.
 - El margen de 30 s ya no cubre a otro dispositivo ni a un sustituto anulado.
+
+## 2026-12-17 22:06 · fix/sesion-y-actualizaciones · 2, APK de release
+- Versión 1.5 (`versionCode 6`). `assembleRelease` falla si falta la clave; el comando para crearla está en `android/keystore.properties.example`.
+- Probado con una clave desechable fuera del repositorio (firmado y verificado); clave y APK borrados.
+- El APK instalado hasta ahora es de depuración, firmado con otra clave: para pasar al release hay que desinstalarlo una vez.

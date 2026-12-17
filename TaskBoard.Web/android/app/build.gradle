@@ -19,8 +19,9 @@ android {
         applicationId "com.capeva26.taskboard"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 5
-        versionName "1.4"
+        // versionCode SIEMPRE creciente: súbelo en cada APK que publiques (ver README, «Publicar una versión»)
+        versionCode 6
+        versionName "1.5"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -40,13 +41,25 @@ android {
     }
     buildTypes {
         release {
-            // Sin clave configurada el release sale sin firmar (y falla al instalarlo); el debug no se toca
+            // Sin clave no se compila el release (ver más abajo); el debug no la necesita
             if (releaseStoreFile) {
                 signingConfig signingConfigs.release
             }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
+    }
+}
+
+// Mejor fallar aquí que entregar un APK sin firmar, que el móvil rechaza al instalar
+gradle.taskGraph.whenReady { graph ->
+    def release = graph.allTasks.any { it.project == project && it.name ==~ /(assemble|bundle|package)Release/ }
+    if (!release) return
+    if (!releaseStoreFile) {
+        throw new GradleException('Falta la clave de firma: copia keystore.properties.example a keystore.properties y rellénalo.')
+    }
+    if (!file(releaseStoreFile).exists()) {
+        throw new GradleException("No existe el archivo de la clave: ${releaseStoreFile}")
     }
 }
 
