@@ -33,7 +33,8 @@ public class ReleaseStore(IConfiguration configuration, IHostEnvironment environ
     }
 
     /// <summary>Lanza RuleException si no es un APK publicable; devuelve null si la versión no es mayor.</summary>
-    public async Task<ApkRelease?> PublishAsync(Stream body, string package, CancellationToken cancel)
+    public async Task<ApkRelease?> PublishAsync(
+        Stream body, string package, string certificate, CancellationToken cancel)
     {
         await _publishing.WaitAsync(cancel);
         var upload = Path.Combine(Folder, "subida.tmp");
@@ -45,6 +46,8 @@ public class ReleaseStore(IConfiguration configuration, IHostEnvironment environ
             var apk = ApkInfo.Read(upload);
             if (apk.Package != package) throw new RuleException($"El APK es de «{apk.Package}», no de «{package}».");
             if (apk.Debuggable) throw new RuleException("Es un APK de depuración: publica el de release.");
+            if (apk.SignerCertificates.Any(c => c != certificate))
+                throw new RuleException("El APK está firmado con otra clave.");
             if (apk.VersionCode <= (Current()?.VersionCode ?? 0)) return null;
 
             string hash;

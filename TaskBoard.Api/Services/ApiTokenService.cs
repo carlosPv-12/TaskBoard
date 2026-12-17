@@ -12,6 +12,7 @@ public class ApiTokenService(AppDbContext context, MadridClock clock)
 {
     public const string TokenPrefix = "tb_pat_";
     public static readonly int[] AllowedDays = [30, 90, 365];
+    public const int MaxPublishDays = 30;
 
     public static byte[] Hash(string token) => SHA256.HashData(Encoding.UTF8.GetBytes(token));
 

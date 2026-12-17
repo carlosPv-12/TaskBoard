@@ -1,18 +1,26 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace TaskBoard.Api.Services;
 
-/// <summary>Lo que dice un APK de sí mismo, leído de su AndroidManifest.xml (XML binario de Android).</summary>
-public record ApkInfo(string Package, int VersionCode, string VersionName, bool Debuggable)
+/// <summary>
+/// Lo que dice un APK de sí mismo: su AndroidManifest.xml (XML binario de Android) y los certificados de su
+/// bloque de firma. La firma NO se verifica: eso lo hace Android al instalar (ADR 0005).
+/// </summary>
+public record ApkInfo(
+    string Package, int VersionCode, string VersionName, bool Debuggable, IReadOnlyList<string> SignerCertificates)
 {
     private const int MaxManifestBytes = 1024 * 1024;
 
     // Identificadores de los atributos android:*; el texto del nombre puede venir vacío
     private const uint DebuggableId = 0x0101000f, VersionCodeId = 0x0101021b, VersionNameId = 0x0101021c;
 
-    /// <summary>Lanza <see cref="RuleException"/> si no es un APK completo y firmado.</summary>
+    private const int MaxSigningBlockBytes = 10 * 1024 * 1024;
+    private const uint SignatureV2 = 0x7109871a, SignatureV3 = 0xf05368c0, SignatureV31 = 0x1b93ad61;
+
+    /// <summary>Lanza <see cref="RuleException"/> si no es un APK completo, firmado con esquema v2 o v3.</summary>
     public static ApkInfo Read(string path)
     {
         try
@@ -21,10 +29,7 @@ public record ApkInfo(string Package, int VersionCode, string VersionName, bool 
             var manifest = zip.GetEntry("AndroidManifest.xml");
             if (manifest is null || zip.GetEntry("classes.dex") is null) throw Invalid();
 
-            // Sin firma, el móvil no lo instala
-            var jarSigned = zip.Entries.Any(e => e.FullName.StartsWith("META-INF/", StringComparison.Ordinal)
-                && (e.FullName.EndsWith(".RSA") || e.FullName.EndsWith(".EC") || e.FullName.EndsWith(".DSA")));
-            if (!jarSigned && !HasSigningBlock(path)) throw new RuleException("El APK no está firmado.");
+            var signers = ReadSignerCertificates(path);
 
             // El tamaño declarado puede mentir: se lee como mucho el máximo
             using var stream = manifest.Open();
@@ -32,7 +37,7 @@ public record ApkInfo(string Package, int VersionCode, string VersionName, bool 
             var length = stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
             if (length > MaxManifestBytes) throw Invalid();
 
-            return Parse(buffer.AsSpan(0, length));
+            return Parse(buffer.AsSpan(0, length)) with { SignerCertificates = signers };
         }
         catch (Exception ex) when (ex is InvalidDataException or ArgumentOutOfRangeException
             or IndexOutOfRangeException or OverflowException or EndOfStreamException)
@@ -89,7 +94,7 @@ public record ApkInfo(string Package, int VersionCode, string VersionName, bool 
         }
 
         if (package is null || versionCode is not > 0 || string.IsNullOrWhiteSpace(versionName)) throw Invalid();
-        return new(package, versionCode.Value, versionName, debuggable);
+        return new(package, versionCode.Value, versionName, debuggable, []);
     }
 
     private static List<string> Strings(ReadOnlySpan<byte> chunk)
@@ -126,24 +131,94 @@ public record ApkInfo(string Package, int VersionCode, string VersionName, bool 
         return list;
     }
 
-    /// <summary>Firma v2 o posterior: un bloque justo antes del directorio central del ZIP.</summary>
-    private static bool HasSigningBlock(string path)
+    /// <summary>
+    /// SHA-256 del certificado de cada firmante de todos los bloques v2, v3 y v3.1. Se miran todos porque
+    /// Android usa el más nuevo que entienda: comprobar solo uno dejaría colar otro certificado en los demás.
+    /// </summary>
+    private static List<string> ReadSignerCertificates(string path)
     {
         using var file = File.OpenRead(path);
-        var tail = new byte[(int)Math.Min(file.Length, 65_557)];
-        file.Seek(-tail.Length, SeekOrigin.End);
-        file.ReadExactly(tail);
+        var directory = CentralDirectoryOffset(file);
 
-        var end = tail.AsSpan().LastIndexOf("PK\u0005\u0006"u8);
-        if (end < 0 || end + 20 > tail.Length) return false;
-        var directory = U32(tail, end + 16);
-        if (directory < 16 || directory > file.Length) return false;
+        // Justo antes del directorio central: tamaño | parejas id-valor | tamaño | «APK Sig Block 42»
+        if (directory < 32) throw Unsigned();
+        var footer = ReadAt(file, directory - 24, 24);
+        if (!footer.AsSpan(8).SequenceEqual("APK Sig Block 42"u8)) throw Unsigned();
+        var size = BinaryPrimitives.ReadUInt64LittleEndian(footer);
+        if (size < 24 || size > MaxSigningBlockBytes || (long)size + 8 > directory) throw Invalid();
+        var block = ReadAt(file, directory - (long)size - 8, (int)size + 8);
+        if (BinaryPrimitives.ReadUInt64LittleEndian(block) != size) throw Invalid();
 
-        var magic = new byte[16];
-        file.Seek(directory - 16, SeekOrigin.Begin);
-        file.ReadExactly(magic);
-        return magic.AsSpan().SequenceEqual("APK Sig Block 42"u8);
+        var certificates = new List<string>();
+        var pairs = block.AsSpan(8, block.Length - 32);
+        while (!pairs.IsEmpty)
+        {
+            var length = checked((int)BinaryPrimitives.ReadUInt64LittleEndian(pairs));
+            var pair = pairs.Slice(8, length);
+            if (U32(pair, 0) is SignatureV2 or SignatureV3 or SignatureV31) AddSigners(pair[4..], certificates);
+            pairs = pairs[(8 + length)..];
+        }
+
+        return certificates.Count > 0 ? certificates : throw Unsigned();
     }
+
+    private static void AddSigners(ReadOnlySpan<byte> scheme, List<string> certificates)
+    {
+        var signers = Prefixed(ref scheme);
+        if (signers.IsEmpty) throw Invalid();
+        while (!signers.IsEmpty)
+        {
+            var signer = Prefixed(ref signers);
+            var signedData = Prefixed(ref signer);
+            Prefixed(ref signedData); // resúmenes
+            var chain = Prefixed(ref signedData);
+            // El primero es el del firmante, el que Android compara al actualizar
+            certificates.Add(Convert.ToHexString(SHA256.HashData(Prefixed(ref chain))));
+        }
+    }
+
+    /// <summary>Un campo precedido de su longitud; avanza <paramref name="data"/> hasta el siguiente.</summary>
+    private static ReadOnlySpan<byte> Prefixed(ref ReadOnlySpan<byte> data)
+    {
+        var length = checked((int)U32(data, 0));
+        var value = data.Slice(4, length);
+        data = data[(4 + length)..];
+        return value;
+    }
+
+    /// <summary>
+    /// Se busca como lo hace Android (el registro final más cercano al final cuyo comentario cuadra), para
+    /// que no se le pueda enseñar al servidor un bloque de firma distinto del que verá el móvil.
+    /// </summary>
+    private static long CentralDirectoryOffset(FileStream file)
+    {
+        const int record = 22;
+        if (file.Length < record) throw Invalid();
+        var tail = ReadAt(file, Math.Max(0, file.Length - record - ushort.MaxValue),
+            (int)Math.Min(file.Length, record + ushort.MaxValue));
+
+        for (var comment = 0; comment <= tail.Length - record; comment++)
+        {
+            var at = tail.Length - record - comment;
+            if (U32(tail, at) != 0x06054b50 || U16(tail, at + 20) != comment) continue;
+
+            long size = U32(tail, at + 12), offset = U32(tail, at + 16);
+            if (offset + size != file.Length - record - comment) throw Invalid();
+            return offset;
+        }
+
+        throw Invalid();
+    }
+
+    private static byte[] ReadAt(FileStream file, long position, int length)
+    {
+        var buffer = new byte[length];
+        file.Seek(position, SeekOrigin.Begin);
+        file.ReadExactly(buffer);
+        return buffer;
+    }
+
+    private static RuleException Unsigned() => new("El APK no está firmado con el esquema v2 o v3.");
 
     private static ushort U16(ReadOnlySpan<byte> data, int at) => BinaryPrimitives.ReadUInt16LittleEndian(data[at..]);
     private static uint U32(ReadOnlySpan<byte> data, int at) => BinaryPrimitives.ReadUInt32LittleEndian(data[at..]);

@@ -202,3 +202,12 @@
 - Se rechazan APK sin firma, de depuración o de otro paquete.
 
 **Parado antes de desplegar.** Sin subir ni fusionar.
+
+## 2026-12-17 · fix/sesion-y-actualizaciones · certificado fijado y fusión en main
+**Petición de Carlos:** fijar la huella del certificado, `app:publish` solo en tokens de 30 días, fusionar en `main` y push.
+
+**Hecho:** `App__SigningCertSha256`, lectura de los bloques v2/v3, [ADR 0005](adr/0005-publicacion-del-apk.md). `dotnet test` 150/150; probado con el APK de release real y con una copia firmada con otra clave.
+
+**Decisiones técnicas**
+- Se exige la huella en todos los firmantes de todos los bloques: comprobar uno solo se podría esquivar.
+- Sin huella configurada no se publica nada.

@@ -71,12 +71,17 @@ El APK queda en `android/app/build/outputs/apk/debug/`. **No uses `npm run build
 1. **Clave de firma**: créala y apúntala en `TaskBoard.Web/android/keystore.properties` (ignorado por git); el comando está en `keystore.properties.example`. Guarda copia del `.jks` y la contraseña fuera del ordenador.
 2. **Volumen**: en Coolify, recurso **taskboard-api** → *Persistent Storage* → *Volume Mount*, con destino `/app/releases`, y redespliega. Sin él, cada despliegue borra el APK publicado. (Si usas una carpeta del servidor en vez de un volumen: `chown 1654` sobre ella.)
 3. **Cuenta que publica**: la de `Brain__OwnerEmail`. Para usar otra, `App__OwnerEmail`.
-4. **Token**: Ajustes → Conexiones → Crear token → permisos «Publicar la app». Guárdalo en tu usuario de Windows, sin que quede en el historial de la terminal, y abre una terminal nueva:
+4. **Huella del certificado**: en Coolify, **taskboard-api**, variable `App__SigningCertSha256` (en Docker Compose, `APP_SIGNING_CERT_SHA256`). Sin ella no se puede publicar. Se saca con (pide la contraseña de la clave):
+   ```powershell
+   & "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -list -v -keystore C:\Users\carlos\keystores\taskboard-release.jks -alias taskboard | Select-String 'SHA256:'
+   ```
+   El valor es lo que va detrás de `SHA256:` (con o sin los dos puntos). No es un secreto.
+5. **Token**: Ajustes → Conexiones → Crear token → permisos «Publicar la app». Guárdalo en tu usuario de Windows, sin que quede en el historial de la terminal, y abre una terminal nueva:
    ```powershell
    [Environment]::SetEnvironmentVariable('TASKBOARD_PUBLISH_TOKEN', (Read-Host 'Pega el token'), 'User')
    ```
-   Queda sin cifrar en tu perfil de Windows; si se filtra, revócalo en Conexiones. Caduca (máximo un año).
-5. **Móvil**: si tienes instalado el APK de depuración, desinstálalo antes (está firmado con otra clave).
+   Queda sin cifrar en tu perfil de Windows; si se filtra, revócalo en Conexiones. Dura **30 días como máximo**: cuando caduque, crea otro.
+6. **Móvil**: si tienes instalado el APK de depuración, desinstálalo antes (está firmado con otra clave).
 
 ### Publicar una versión
 
@@ -86,7 +91,7 @@ El APK queda en `android/app/build/outputs/apk/debug/`. **No uses `npm run build
    .\scripts\publicar-apk.ps1
    ```
 
-Compila el release, lo sube a `POST /api/app/releases` y queda anunciado. Funciona desde cualquier red, en el ordenador que tenga la clave y el SDK de Android. La API rechaza lo que no sea un APK de release firmado de `com.capeva26.taskboard`, o con un `versionCode` que no sea mayor.
+Compila el release, lo sube a `POST /api/app/releases` y queda anunciado. Funciona desde cualquier red, en el ordenador que tenga la clave y el SDK de Android. La API rechaza lo que no sea un APK de release firmado de `com.capeva26.taskboard` con tu certificado ([ADR 0005](docs/adr/0005-publicacion-del-apk.md)), o con un `versionCode` que no sea mayor.
 
 Descarga: `https://taskboard.capeva26.com/api/app/download/taskboard.apk`. Al abrir la app, los móviles con una versión anterior verán «Hay una versión nueva» con el botón Descargar.
 

@@ -37,6 +37,8 @@ public class ApiTokensController(AppDbContext context, ApiTokenService tokens, M
             return BadRequest(new { error = "La caducidad debe ser de 30, 90 o 365 días." });
         if (dto.Scopes.Count == 0 || dto.Scopes.Any(s => !ApiScopes.All.Contains(s)))
             return BadRequest(new { error = "Elige permisos de la lista." });
+        if (dto.Scopes.Contains(ApiScopes.AppPublish) && dto.Days > ApiTokenService.MaxPublishDays)
+            return BadRequest(new { error = "Un token para publicar la app dura como mucho 30 días." });
         if (dto.Name.Trim().Length < 2)
             return BadRequest(new { error = "Pon un nombre al token." });
 

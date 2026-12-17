@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
@@ -19,6 +20,10 @@ public sealed class AppVersionTests : IDisposable
 {
     private const string Owner = "carlos@test.local";
 
+    // Certificados de mentira: el servidor solo compara su huella
+    private static readonly byte[] MyCertificate = [1, 2, 3], OtherCertificate = [4, 5, 6];
+    private static readonly string MyFingerprint = Convert.ToHexString(SHA256.HashData(MyCertificate));
+
     private readonly ApiFactory _app = new();
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "tb-releases-" + Guid.NewGuid().ToString("N"));
     private readonly WebApplicationFactory<Program> _web;
@@ -29,6 +34,9 @@ public sealed class AppVersionTests : IDisposable
         {
             b.UseSetting("App:ReleasesPath", _folder);
             b.UseSetting("Brain:OwnerEmail", Owner);
+            // Con dos puntos y en minúsculas, para comprobar que se admite como la escriba cualquiera
+            b.UseSetting("App:SigningCertSha256", string.Join(':', MyFingerprint.ToLowerInvariant().Chunk(2)
+                .Select(pair => new string(pair))));
         });
     }
 
@@ -157,9 +165,73 @@ public sealed class AppVersionTests : IDisposable
         Assert.Empty(Directory.GetFiles(_folder));
     }
 
-    /// <summary>Un APK mínimo: el manifiesto en XML binario, un dex vacío y un archivo de firma.</summary>
+    [Fact]
+    public async Task An_apk_signed_with_another_key_is_rejected()
+    {
+        var token = await OwnerTokenAsync();
+
+        var other = await PublishAsync(token, Apk(7, "1.6", v2: OtherCertificate));
+        // Mi certificado en el bloque antiguo y otro en el que usa Android moderno
+        var mixed = await PublishAsync(token, Apk(7, "1.6", v3: OtherCertificate));
+
+        Assert.Equal(HttpStatusCode.BadRequest, other.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, mixed.StatusCode);
+        Assert.Contains("otra clave", await other.Content.ReadAsStringAsync());
+        Assert.Equal(0, (await VersionAsync())!.VersionCode);
+    }
+
+    [Fact]
+    public async Task A_fake_end_record_in_the_zip_comment_does_not_fool_the_check()
+    {
+        var real = Apk(7, "1.6", v2: OtherCertificate);
+        var mine = Apk(7, "1.6");
+        // El comentario del ZIP real pasa a ser el final de otro APK, con mi certificado
+        var end = real.Length - 22;
+        BitConverter.GetBytes((ushort)mine.Length).CopyTo(real, end + 20);
+
+        var response = await PublishAsync(await OwnerTokenAsync(), [.. real, .. mine]);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(0, (await VersionAsync())!.VersionCode);
+    }
+
+    [Fact]
+    public async Task Without_the_fingerprint_configured_nothing_is_published()
+    {
+        var token = await OwnerTokenAsync();
+        using var unpinned = _web.WithWebHostBuilder(b => b.UseSetting("App:SigningCertSha256", ""));
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/app/releases") { Content = new ByteArrayContent(Apk(7, "1.6")) };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var response = await unpinned.CreateClient().SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("App__SigningCertSha256", await response.Content.ReadAsStringAsync());
+    }
+
+    [Theory]
+    [InlineData(30, true)]
+    [InlineData(90, false)]
+    [InlineData(365, false)]
+    public async Task A_publishing_token_lasts_30_days_at_most(int days, bool allowed)
+    {
+        await OwnerTokenAsync();
+        using var scope = _web.Services.CreateScope();
+        var user = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Users.SingleAsync(u => u.Email == Owner);
+        var client = _web.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer", scope.ServiceProvider.GetRequiredService<TokenService>().GenerateToken(user));
+
+        var response = await client.PostAsJsonAsync("/api/tokens",
+            new { name = "publicar", scopes = new[] { ApiScopes.AppPublish }, days });
+
+        Assert.Equal(allowed ? HttpStatusCode.OK : HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    /// <summary>Un APK mínimo: el manifiesto en XML binario, un dex vacío y el bloque de firma.</summary>
     private static byte[] Apk(
-        int code, string name, string package = "com.capeva26.taskboard", bool debuggable = false, bool signed = true)
+        int code, string name, string package = "com.capeva26.taskboard", bool debuggable = false, bool signed = true,
+        byte[]? v2 = null, byte[]? v3 = null)
     {
         using var buffer = new MemoryStream();
         using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
@@ -167,9 +239,34 @@ public sealed class AppVersionTests : IDisposable
             using (var manifest = zip.CreateEntry("AndroidManifest.xml").Open())
                 manifest.Write(Manifest(code, name, package, debuggable));
             zip.CreateEntry("classes.dex");
-            if (signed) zip.CreateEntry("META-INF/CERT.RSA");
         }
-        return buffer.ToArray();
+        if (!signed) return buffer.ToArray();
+
+        var schemes = new List<(uint Id, byte[] Certificate)> { (0x7109871a, v2 ?? MyCertificate) };
+        if (v3 is not null) schemes.Add((0xf05368c0, v3));
+        return Sign(buffer.ToArray(), schemes);
+    }
+
+    /// <summary>Mete el bloque de firma (sin firmas: solo certificados) antes del directorio central.</summary>
+    private static byte[] Sign(byte[] zip, List<(uint Id, byte[] Certificate)> schemes)
+    {
+        static byte[] Prefixed(params byte[][] parts) =>
+            [.. BitConverter.GetBytes(parts.Sum(p => p.Length)), .. parts.SelectMany(p => p)];
+
+        byte[] pairs = [.. schemes.SelectMany(scheme =>
+        {
+            var signedData = Prefixed(Prefixed(), Prefixed(Prefixed(scheme.Certificate)));
+            var value = Prefixed(Prefixed(signedData));
+            return (byte[])[.. BitConverter.GetBytes((long)value.Length + 4), .. BitConverter.GetBytes(scheme.Id), .. value];
+        })];
+        var size = BitConverter.GetBytes((long)pairs.Length + 24);
+        byte[] block = [.. size, .. pairs, .. size, .. "APK Sig Block 42"u8];
+
+        var end = zip.Length - 22; // sin comentario
+        var directory = BitConverter.ToInt32(zip, end + 16);
+        byte[] signed = [.. zip[..directory], .. block, .. zip[directory..]];
+        BitConverter.GetBytes(directory + block.Length).CopyTo(signed, end + block.Length + 16);
+        return signed;
     }
 
     private static byte[] Manifest(int code, string name, string package, bool debuggable)

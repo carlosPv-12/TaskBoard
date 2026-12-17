@@ -59,25 +59,26 @@ Conector MCP y tokens, horario del día, tareas largas, pestaña de ejercicios y
 
 ## Después del 2.2: sesión, APK 1.5 y publicación
 
-Rama `fix/sesion-y-actualizaciones`. **Sin desplegar ni subir.**
+Fusionado en `main` («Sesión, APK firmado y actualizaciones»). **Sin desplegar.**
 
 - La sesión ya no se pierde con dos pestañas ni con una respuesta perdida ([ADR 0004](adr/0004-renovacion-de-sesion.md)). Sesiones y registro en Ajustes → Conexiones.
 - APK de release firmado, versión 1.5 (`versionCode 6`), y aviso «Hay una versión nueva».
-- Publicación con un comando: `scripts/publicar-apk.ps1` → `POST /api/app/releases` (tu cuenta, con sesión o token `app:publish`). El APK se guarda y se descarga desde la API.
+- Publicación con un comando: `scripts/publicar-apk.ps1` → `POST /api/app/releases` (tu cuenta, con sesión o token `app:publish`). El APK se guarda y se descarga desde la API, que solo admite tu certificado de firma ([ADR 0005](adr/0005-publicacion-del-apk.md)).
 
 ### Despliegue
 1. Copia de la base de datos (como arriba, con otro nombre de archivo).
-2. En Coolify, **taskboard-api** → *Persistent Storage* → **Volume Mount** con destino **`/app/releases`**. No hacen falta variables nuevas.
-3. Fusiona, despliega **primero la API** (migración `SessionDevices`, solo añade) y después la web.
+2. En Coolify, **taskboard-api** → *Persistent Storage* → **Volume Mount** con destino **`/app/releases`**. Añade la variable **`App__SigningCertSha256`** (README, «Una sola vez», dice cómo sacarla).
+3. Despliega **primero la API** (migración `SessionDevices`, solo añade) y después la web.
 4. **Recarga o cierra las pestañas abiertas** de TaskBoard: una con el código antiguo puede pedirte entrar otra vez.
-5. Crea el token «Publicar la app», guárdalo en `TASKBOARD_PUBLISH_TOKEN` y ejecuta `.\scripts\publicar-apk.ps1` (README, «Publicar una versión»).
+5. Crea el token «Publicar la app» (30 días), guárdalo en `TASKBOARD_PUBLISH_TOKEN` y ejecuta `.\scripts\publicar-apk.ps1` (README, «Publicar una versión»).
 6. En el móvil, desinstala el APK de depuración, instala el que se descarga de `https://taskboard.capeva26.com/api/app/download/taskboard.apk` y entra. Desde la 1.6, avisará solo.
 
 Las sesiones antiguas salen como «Sesión anterior» hasta que caducan o se renuevan.
 
 ### Comprobado
-- `dotnet test`: 144 pruebas. `test:mobile`: 43 por ancho sin desplazamiento horizontal.
+- `dotnet test`: 150 pruebas. `test:mobile`: 43 por ancho sin desplazamiento horizontal.
 - El script contra la API local, firmando con tu clave: compila, publica, la descarga es idéntica al archivo, una segunda publicación se niega y el APK de depuración se rechaza.
+- Con la huella fijada: tu APK de release entra y una copia firmada con una clave desechable se rechaza.
 - La imagen de la API (sin root) escribe en un volumen nuevo montado en `/app/releases`.
 
 ### Sin comprobar

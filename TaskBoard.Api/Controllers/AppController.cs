@@ -74,11 +74,16 @@ public class AppController(
         if (Request.ContentLength > ReleaseStore.MaxBytes)
             return StatusCode(StatusCodes.Status413PayloadTooLarge, new { error = "El APK es demasiado grande." });
 
+        // Sin huella configurada no se publica nada
+        var certificate = (configuration["App:SigningCertSha256"] ?? "").Replace(":", "").Trim().ToUpperInvariant();
+        if (certificate.Length != 64 || !certificate.All(char.IsAsciiHexDigit))
+            throw new RuleException("Falta App__SigningCertSha256, la huella del certificado de firma (README).");
+
         var success = false;
         try
         {
             var package = configuration["App:Package"] is { Length: > 0 } configured ? configured : DefaultPackage;
-            var release = await releases.PublishAsync(Request.Body, package, cancel);
+            var release = await releases.PublishAsync(Request.Body, package, certificate, cancel);
             if (release is null)
                 return Conflict(new
                 {
