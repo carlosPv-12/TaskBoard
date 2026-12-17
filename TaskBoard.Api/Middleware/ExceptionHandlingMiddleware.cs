@@ -26,6 +26,11 @@ public class ExceptionHandlingMiddleware
         {
             // El cliente cerró la conexión: no es un error del servidor
         }
+        catch (Services.RuleException ex) when (!context.Response.HasStarted)
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            await context.Response.WriteAsJsonAsync(new { error = ex.Message });
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Excepción no controlada en {Method} {Path} (traceId {TraceId})",

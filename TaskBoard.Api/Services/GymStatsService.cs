@@ -117,7 +117,7 @@ public static class GymStatsService
         var timeline = await BodyWeightTimeline.ForUserAsync(context, userId);
         var sets = (await SetHistory.LoadAsync(context, userId)).Where(s => s.ExerciseId == exerciseId).ToList();
 
-        result.NeedsBodyWeight = exercise.LoadMode == LoadMode.Bodyweight && timeline.On(DateOnly.FromDateTime(DateTime.UtcNow)) is null;
+        result.NeedsBodyWeight = exercise.LoadMode == LoadMode.Bodyweight && timeline.On(new MadridClock(TimeProvider.System).Today) is null;
         result.RepsMode = exercise.LoadMode == LoadMode.RepsOnly || result.NeedsBodyWeight;
 
         result.Points = sets

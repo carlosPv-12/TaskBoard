@@ -19,6 +19,7 @@ import {
 } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { addDays, parseIsoDate, startOfWeek, toIsoDate, todayIso } from '../../../shared/utils/local-date';
 import { HabitService } from '../habit.service';
+import { DayPromptsService } from '../../day/day-prompts.service';
 import { Habit, HabitLog, UpdateHabitRequest, frequencyShortLabel } from '../habit.models';
 import { HabitEditDialogComponent } from '../habit-edit-dialog/habit-edit-dialog.component';
 import { TimesPerWeekPickerComponent } from '../times-per-week-picker/times-per-week-picker.component';
@@ -74,6 +75,7 @@ const logKey = (habitId: number, iso: string) => `${habitId}|${iso}`;
 })
 export class HabitListComponent {
   private readonly habitService = inject(HabitService);
+  private readonly dayPrompts = inject(DayPromptsService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly fb = inject(FormBuilder);
@@ -226,6 +228,9 @@ export class HabitListComponent {
       .toggleLog(habitId, { date: cell.iso, completed })
       .pipe(finalize(() => this.setPending(cell.key, false)))
       .subscribe({
+        complete: () => {
+          if (completed && cell.iso === this.today) this.dayPrompts.afterHabit(habitId);
+        },
         error: (error: HttpErrorResponse) => {
           this.setLog(cell.key, cell.done); // revertir
           this.notify(this.apiError(error, 'No se pudo registrar el día.'));

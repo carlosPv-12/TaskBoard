@@ -1,4 +1,8 @@
+using TaskBoard.Api.Auth;
 using TaskBoard.Api.Data;
+using TaskBoard.Api.Mcp;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using TaskBoard.Api.Middleware;
 using TaskBoard.Api.Services;
@@ -56,6 +60,14 @@ builder.Services.AddDbContext<AppDbContext>(options =>
             errorNumbersToAdd: null)));
 
 builder.Services.AddScoped<TokenService>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<MadridClock>();
+builder.Services.AddScoped<ApiTokenService>();
+builder.Services.AddScoped<TaskService>();
+builder.Services.AddScoped<DayService>();
+builder.Services.AddScoped<TimeService>();
+builder.Services.AddHostedService<AuditCleanupService>();
+builder.Services.AddTaskBoardMcp();
 
 // Email: con Resend:ApiKey se envía de verdad; sin ella (desarrollo) no se envía nada y el enlace sale por consola.
 var resendApiKey = builder.Configuration["Resend:ApiKey"];
@@ -99,7 +111,9 @@ builder.Services.AddAuthentication(options =>
         ValidAudience = builder.Configuration["Jwt:Audience"],
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
     };
-});
+})
+// Tokens personales: no es el esquema por defecto, solo lo pide /mcp
+.AddScheme<AuthenticationSchemeOptions, ApiTokenAuthenticationHandler>(ApiTokenAuthenticationHandler.SchemeName, null);
 
 builder.Services.AddAuthorization();
 
@@ -136,6 +150,17 @@ builder.Services.AddRateLimiter(o =>
             Window = TimeSpan.FromMinutes(1),
             QueueLimit = 0
         }));
+
+    // Tope por IP para /mcp (incluye los intentos con tokens inventados).
+    // El límite de lectura y escritura por token está en ToolGate.
+    o.AddPolicy("mcp", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 150,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
 });
 
 // Detrás de Traefik + nginx: la IP y el esquema reales vienen en X-Forwarded-For / X-Forwarded-Proto
@@ -159,7 +184,8 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    db.Database.Migrate();
+    // Las pruebas de integración usan SQLite y crean el esquema ellas
+    if (db.Database.IsSqlServer()) db.Database.Migrate();
 }
 
 // Lo primero: el resto (rate limiting, logs) ya ve la IP real del cliente
@@ -175,10 +201,14 @@ if (app.Environment.IsDevelopment())
 
 // Sin UseHttpsRedirection: el TLS lo termina Traefik, que ya redirige HTTP → HTTPS.
 // CORS se mantiene para la futura app móvil (Capacitor, origen https://localhost).
+app.UseMcpOriginGuard();
 app.UseCors("Frontend");
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapMcp("/mcp")
+    .RequireAuthorization(new AuthorizeAttribute { AuthenticationSchemes = ApiTokenAuthenticationHandler.SchemeName })
+    .RequireRateLimiting("mcp");
 
 app.Run();

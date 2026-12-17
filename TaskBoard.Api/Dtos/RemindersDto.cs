@@ -11,7 +11,13 @@ public class RemindersDto
     public DateOnly WeekStart { get; set; }
     public List<HabitReminderDto> Habits { get; set; } = new();
     public List<TaskReminderDto> Tasks { get; set; } = new();
+    public List<BlockReminderDto> Blocks { get; set; } = new();
+    public TimerReminderDto? Timer { get; set; }
 }
+
+public record BlockReminderDto(int Id, string Title, DateTime StartUtc, int PlannedMinutes, DateOnly Date);
+
+public record TimerReminderDto(string Title, DateTime EndsAtUtc);
 
 public class HabitReminderDto
 {

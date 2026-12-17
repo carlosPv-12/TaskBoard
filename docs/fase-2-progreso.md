@@ -1,0 +1,103 @@
+# Fase 2 · registro de progreso (hito 2.1)
+
+## Reglas acordadas
+- Migraciones que solo añaden (o rellenan datos sin borrar): se aplican sin esperar y el SQL queda en `fase-2-resultado.md`. Si borran o cambian datos o columnas, se pregunta antes.
+- Se pregunta también ante decisiones de producto que la especificación no resuelva. Lo técnico se decide y se apunta aquí.
+
+## 2026-12-17 13:41 · Bloque A: tokens y servidor MCP base
+**Hecho**
+- Tokens personales (`tb_pat_`), registro de uso, Ajustes → Conexiones y `/mcp` con 7 herramientas de gimnasio, cuerpo y hábitos.
+- Migración `ApiTokens` aplicada en local (SQL aprobado).
+- `dotnet test` 82/82, `test:mobile` 81 comprobaciones sin desplazamiento, prueba con MCP Inspector.
+
+**Decisiones**
+- Los tokens solo valen en `/mcp`, no en la API REST. Cambiar o restablecer la contraseña los revoca.
+- Máximo 10 tokens activos; límite de 60 lecturas y 20 escrituras por minuto y token, y 150 peticiones por minuto e IP en `/mcp`.
+- `ModelContextProtocol.AspNetCore` 2.4.1. La imagen de la API (Ubuntu 24.04) ya trae `tzdata`.
+- `test:mobile` cierra los entrenos de prueba de hace más de 12 h: su aviso tapaba los diálogos.
+- Aviso al móvil: hook `Notification` en `~/.claude/settings.json` (fuera del repositorio), probado.
+
+**Pregunta pendiente:** ninguna.
+
+## 2026-12-17 13:51 · Bloque B: Ejercicios en su pestaña
+**Hecho**
+- Pestaña Gimnasio → Ejercicios con carga, músculos, rutinas y última marca; al tocar se abre el progreso.
+- Rutinas queda solo para rutinas, con «＋ Crear ejercicio nuevo» dentro del editor.
+- `GET /api/exercises/overview` y herramienta `gym_ejercicios_listar`. Sin migración.
+- `dotnet test` 83/83 y `test:mobile` 87 comprobaciones.
+
+**Decisiones**
+- La «última marca» es la mejor serie (más peso) del último entreno terminado.
+- El mismo diálogo sirve para crear y editar un ejercicio.
+- En el móvil, las secciones con más de 3 pestañas ponen el icono encima del nombre (con 5 no cabían).
+- La prueba móvil falla ahora si hay pestañas ocultas y exige que el diálogo se abra de verdad.
+
+**Pregunta pendiente:** ninguna.
+
+## 2026-12-17 13:51 · Bloque C: pregunta antes de empezar
+**Hecho:** nada todavía (bloques A y B terminados y en commit).
+**Pregunta pendiente:** (1) qué entra en el filtro «Hoy» de Tareas; (2) dónde se ven las tareas completadas con los filtros nuevos.
+
+## 2026-12-17 14:03 · Bloque C: tareas sencillas y largas
+**Hecho**
+- Áreas (8 de serie), tipos de tarea, pasos, %, horas y fechas. Migración `LongTasks` aplicada en local (solo añade y rellena `Status`; SQL en `fase-2-resultado.md`).
+- Pantalla Tareas con filtros por chips, tarjetas con barra, lista compacta, alta por tipo y detalle.
+- MCP `tareas_listar`, `tareas_guardar`, `tareas_progreso`, `areas_listar`, `areas_objetivos`.
+- `dotnet test` 88/88 y `test:mobile` 93 comprobaciones.
+
+**Decisiones**
+- «Hoy» = vence hoy o atrasada, o con el cronómetro en marcha; los bloques del horario se suman en el bloque D. (Elegido por ti.)
+- Las completadas van en una sección plegada al final. (Elegido por ti.)
+- Las subtareas heredan el área y van siempre dentro de su tarea; borrar la principal borra los pasos y su tiempo.
+- El % se redondea hacia abajo y el modo por defecto es: horas si hay objetivo; subtareas en cursos y proyectos; manual en el resto.
+- `tareas_progreso` con porcentaje pasa la tarea a modo manual; `tareas_guardar` solo cambia lo que recibe y nunca borra pasos.
+- Las áreas se crean la primera vez que se piden, no en la migración.
+
+**Pregunta pendiente:** ninguna.
+
+## 2026-12-17 14:09 · Bloque D: horario del día
+**Hecho**
+- `DayPlan` y `DayBlock` con la migración `DayPlans` (solo tablas nuevas, aplicada en local; SQL en `fase-2-resultado.md`).
+- Pestaña y pantalla inicial «Hoy»: nota, línea de tiempo, bloque actual, resumen por área, crear a mano.
+- MCP `dia_obtener`, `dia_planificar`, `dia_bloque_actualizar`, `dia_bloque_completar`.
+- Gimnasio y hábitos preguntan antes de marcar su bloque (y el bloque, antes de marcar el hábito).
+- Todo el «hoy» de la API y la web usa la hora de Madrid (aprobado).
+- `dotnet test` 93/93 y `test:mobile` 102 comprobaciones.
+
+**Decisiones**
+- Los bloques de un día no pueden solaparse; como mucho 30.
+- Mientras no haya tiempos (bloque E), «empezado» = algún bloque que ya no está pendiente: entonces `dia_planificar` exige `reemplazar=true`.
+- Al borrar una tarea, rutina o hábito, el bloque se conserva sin el enlace.
+
+**Pregunta pendiente:** ninguna.
+
+## 2026-12-17 14:14 · Bloque E: tiempo (pendiente de la migración)
+**Hecho**
+- Servicio único de tiempo, `/api/time`, herramientas `tiempo_*`, minutos reales en los bloques, ▶/⏹, corrección manual, «¿Has terminado?» y avisos del horario.
+- `dotnet test` 97/97 y la web compila. Sin aplicar la migración ni pasar `test:mobile`, sin commit.
+
+**Decisiones**
+- El endpoint antiguo de cronómetro (APK 1.2) usa el mismo servicio: empezar uno para el otro.
+- `tiempo_resumen` pide `tasks:read` (es de solo lectura); el resto, `time:write`.
+- Cerrar «¿Has terminado?» sin responder equivale a «15 min más».
+- Ajustes → Notificaciones tiene un interruptor nuevo para los avisos del horario (activado).
+
+**Pregunta pendiente:** visto bueno a la migración `TimeTracking` (SQL en `fase-2-resultado.md`).
+
+## 2026-12-17 14:21 · Bloque E: tiempo, terminado
+**Hecho**
+- Aplicadas en local `TimeTracking` (con tu visto bueno) y `KeepTimeOnTaskDelete` (solo restricciones).
+- Comprobados tus dos puntos, con una prueba por caso: rehacer el día, borrar bloque, borrar área y borrar tarea conservan el tiempo.
+- `dotnet test` 101/101, `test:mobile` 105, y recorrido en navegador de ▶ y «¿Has terminado?».
+
+**Decisiones**
+- Al borrar una tarea, su cronómetro en marcha se para y los avisos de la app dicen que las horas se conservan.
+
+**Pregunta pendiente:** ninguna.
+
+## 2026-12-17 14:25 · Cierre del hito 2.1
+**Hecho**
+- Guía de prueba, despliegue y SQL en `fase-2-resultado.md`; README, modelo de amenazas y ADR 0003; capturas a 360 px; APK de depuración 1.3.
+- Recorrido con MCP Inspector en local, correcto.
+
+**Pendiente de ti:** revisar y desplegar. No empiezo el 2.2 hasta que me lo digas. Nada subido a remoto.

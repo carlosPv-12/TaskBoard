@@ -9,9 +9,10 @@ import { AuthService } from './core/auth/auth.service';
 import { NativeService } from './core/native/native.service';
 import { NotificationService } from './core/notifications/notification.service';
 import { ActiveSessionService } from './features/gym/services/active-session.service';
+import { TimerWatchService } from './features/time/timer-watch.service';
 import { RestControlsComponent } from './features/gym/rest-controls/rest-controls.component';
 
-type Section = 'tasks' | 'habits' | 'gym';
+type Section = 'day' | 'tasks' | 'habits' | 'gym';
 
 interface NavItem {
   path: string;
@@ -35,6 +36,7 @@ export class App {
   private readonly document = inject(DOCUMENT);
 
   protected readonly navItems: NavItem[] = [
+    { path: '/day', label: 'Hoy', icon: 'today', section: 'day' },
     { path: '/tasks', label: 'Tareas', icon: 'checklist', section: 'tasks' },
     { path: '/habits', label: 'Hábitos', icon: 'self_improvement', section: 'habits' },
     { path: '/gym', label: 'Gimnasio', icon: 'fitness_center', section: 'gym' }
@@ -70,6 +72,9 @@ export class App {
 
     // Recordatorios locales: se programan al iniciar sesión y se recalculan con cada cambio
     inject(NotificationService);
+
+    // «¿Has terminado?» cuando el cronómetro cumple lo previsto
+    inject(TimerWatchService);
 
     // El acento de color depende de la sección: se marca en <html> para que llegue
     // también a menús, diálogos y avisos, que se pintan fuera del <main>.

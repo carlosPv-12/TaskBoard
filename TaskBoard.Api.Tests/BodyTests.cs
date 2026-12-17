@@ -39,7 +39,7 @@ public class BodyTests
     public async Task Apuntar_dos_veces_el_mismo_dia_sustituye_la_fila()
     {
         using var db = new TestDb();
-        var api = db.Controller(c => new BodyController(c));
+        var api = db.Controller(c => new BodyController(c, TestDb.Clock));
 
         await api.SaveMeasurement(new SaveBodyMeasurementDto { Date = Day, WeightKg = 80 });
         await api.SaveMeasurement(new SaveBodyMeasurementDto { Date = Day, WeightKg = 81 });
@@ -52,13 +52,13 @@ public class BodyTests
     public async Task No_se_puede_tocar_la_medicion_de_otro_usuario()
     {
         using var db = new TestDb();
-        await db.Controller(c => new BodyController(c))
+        await db.Controller(c => new BodyController(c, TestDb.Clock))
             .SaveMeasurement(new SaveBodyMeasurementDto { Date = Day, WeightKg = 80 });
 
         int id;
         using (var context = db.Context()) id = context.BodyMeasurements.Single().Id;
 
-        var other = db.Controller(c => new BodyController(c), TestDb.Other);
+        var other = db.Controller(c => new BodyController(c, TestDb.Clock), TestDb.Other);
 
         Assert.IsType<NotFoundResult>(await other.DeleteMeasurement(id));
         var update = await other.UpdateMeasurement(id, new SaveBodyMeasurementDto { Date = Day, WeightKg = 90 });

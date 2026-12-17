@@ -6,4 +6,6 @@ public class TimeEntryDto
     public DateTime StartedAt { get; set; }
     public DateTime? StoppedAt { get; set; }
     public int? DurationSeconds { get; set; }
+    public string? Note { get; set; }
+    public TaskBoard.Api.Models.EntrySource Source { get; set; }
 }

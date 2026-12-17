@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { CreateTaskRequest, Task, TimeEntry, UpdateTaskRequest, TaskTimeStats, StatsPeriod } from './task.models';
+import { Area, CreateTaskRequest, Task, TimeEntry, UpdateTaskRequest, TaskTimeStats, StatsPeriod } from './task.models';
 
 @Injectable({ providedIn: 'root' })
 export class TaskService {
@@ -15,6 +15,18 @@ export class TaskService {
 
   getAll(): Observable<Task[]> {
     return this.http.get<Task[]>(this.tasksUrl);
+  }
+
+  get(id: number): Observable<Task> {
+    return this.http.get<Task>(`${this.tasksUrl}/${id}`);
+  }
+
+  getAreas(): Observable<Area[]> {
+    return this.http.get<Area[]>(`${environment.apiUrl}/areas`);
+  }
+
+  updateDetails(id: number, request: CreateTaskRequest): Observable<void> {
+    return this.http.put<void>(`${this.tasksUrl}/${id}/details`, request);
   }
 
   create(request: CreateTaskRequest): Observable<Task> {

@@ -16,8 +16,11 @@ public class HabitsController : ControllerBase
 {
     private readonly AppDbContext _context;
 
-    public HabitsController(AppDbContext context)
+    private readonly MadridClock _clock;
+
+    public HabitsController(AppDbContext context, MadridClock clock)
     {
+        _clock = clock;
         _context = context;
     }
 
@@ -43,7 +46,7 @@ public class HabitsController : ControllerBase
         [FromQuery] DateOnly? to)
     {
         var userId = User.GetUserId();
-        var today = DateOnly.FromDateTime(DateTime.Now);
+        var today = _clock.Today;
 
         var rangeTo = to ?? today;
         var rangeFrom = from ?? rangeTo.AddDays(-6);
@@ -207,15 +210,15 @@ public class HabitsController : ControllerBase
             return NotFound();
         }
 
-        var createdDate = DateOnly.FromDateTime(habit.CreatedAt);
+        var createdDate = DateOnly.FromDateTime(_clock.ToLocal(habit.CreatedAt));
 
         // Defensa: se ignoran logs anteriores a la creación del hábito (datos de prueba, etc.)
         var logs = await _context.HabitLogs
             .Where(l => l.HabitId == id && l.Date >= createdDate)
             .ToListAsync();
 
-        // Hora local del servidor (Madrid): el "hoy" del usuario. Ver nota de limitación en GetLogs.
-        var today = DateOnly.FromDateTime(DateTime.Now);
+        // El "hoy" del usuario: el contenedor va en UTC
+        var today = _clock.Today;
 
         var completedDates = logs
             .Where(l => l.Completed)

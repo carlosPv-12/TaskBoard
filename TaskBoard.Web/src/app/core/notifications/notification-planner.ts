@@ -19,6 +19,10 @@ export const TASKS_TIME = '10:00';
 /** Rangos de IDs: así se pueden cancelar los nuestros sin tocar otros. */
 export const HABIT_ID_BASE = 100;
 export const TASK_ID_BASE = 200;
+export const BLOCK_ID_BASE = 300;
+export const TIMER_ID = 399;
+/** Fin del rango de IDs propios. */
+export const ID_LIMIT = 400;
 
 export function planNotifications(
   data: Reminders,
@@ -48,7 +52,41 @@ export function planNotifications(
     }
   }
 
+  if (settings.blocksEnabled) {
+    plan.push(...blockNotifications(data, now));
+  }
+
   return plan;
+}
+
+/** «Toca…» a la hora de cada bloque pendiente, y el aviso de tiempo cumplido si hay cronómetro. */
+function blockNotifications(data: Reminders, now: Date): PlannedNotification[] {
+  const plan = (data.blocks ?? [])
+    .map(block => ({ block, at: new Date(block.startUtc) }))
+    .filter(({ at }) => at > now)
+    .sort((a, b) => a.at.getTime() - b.at.getTime())
+    .slice(0, TIMER_ID - BLOCK_ID_BASE)
+    .map(({ block, at }, index) => ({
+      id: BLOCK_ID_BASE + index,
+      at,
+      title: `Toca ${block.title} (${duration(block.plannedMinutes)})`,
+      body: '▶ Empezar',
+      route: `/day/${block.date}`
+    }));
+
+  const endsAt = data.timer ? new Date(data.timer.endsAtUtc) : null;
+  if (data.timer && endsAt && endsAt > now) {
+    plan.push({ id: TIMER_ID, at: endsAt, title: '¿Has terminado?', body: data.timer.title, route: '/day' });
+  }
+  return plan;
+}
+
+/** 150 → «2 h 30 min» */
+function duration(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${rest} min`;
+  return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
 }
 
 /**

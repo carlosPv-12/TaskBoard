@@ -23,63 +23,58 @@
   }
 }
 
-.running-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: var(--mat-sys-error-container);
-  color: var(--mat-sys-on-error-container);
-  font: 600 13px / 1 var(--tb-font);
-}
-
-.live-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--mat-sys-error);
-  animation: pulse 1.4s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.3;
-  }
-}
-
-.create-form {
+// En una fila que se desplaza: con todas las áreas no caben
+.chips {
   display: flex;
-  align-items: flex-start;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  button {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--tb-fill);
+    color: var(--tb-ink);
+    font: 500 14px / 1 var(--tb-font);
+    cursor: pointer;
+
+    &[aria-pressed='true'] {
+      background: var(--tb-accent);
+      color: var(--tb-on-accent);
+    }
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   gap: 12px;
 }
 
-.create-field {
-  flex: 1;
-
-  mat-icon[matPrefix] {
-    margin: 0 8px 0 12px;
-    color: var(--tb-ink-2);
-  }
-}
-
-.create-btn {
-  height: 48px;
-}
-
-.filters {
+.done-toggle {
+  display: inline-flex;
+  align-items: center;
   align-self: flex-start;
-}
-
-// Número de cada filtro, en gris y con cifras alineadas
-.count {
-  margin-left: 4px;
+  gap: 4px;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--tb-ink-2);
-  font-variant-numeric: tabular-nums;
+  font: 600 15px / 1 var(--tb-font);
+  cursor: pointer;
 }
 
 // Una sola lista agrupada (como Recordatorios), no una tarjeta por tarea
@@ -113,21 +108,5 @@
   p {
     margin: 0;
     font: 400 16px / 1.4 var(--tb-font);
-  }
-}
-
-@media (max-width: 640px) {
-  .create-form {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .filters {
-    align-self: stretch;
-    overflow-x: auto;
-
-    mat-button-toggle {
-      flex: 1;
-    }
   }
 }

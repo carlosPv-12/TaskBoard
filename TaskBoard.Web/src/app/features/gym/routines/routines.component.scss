@@ -21,10 +21,8 @@
 }
 
 .layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-  gap: 20px;
-  align-items: start;
+  max-width: 720px;
+  margin: 0 auto;
 }
 
 .panel {
@@ -48,103 +46,6 @@
     font: 400 14px / 1.4 var(--tb-font);
     color: var(--tb-ink-2);
   }
-}
-
-// ── Catálogo ────────────────────────────────────────────
-.exercise-form {
-  display: flex;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.name-field {
-  flex: 1 1 180px;
-}
-
-.group-field {
-  flex: 1 1 160px;
-}
-
-.add-btn {
-  height: 48px;
-}
-
-.search {
-  width: 100%;
-
-  mat-icon[matPrefix] {
-    margin: 0 8px 0 12px;
-    color: var(--mat-sys-on-surface-variant);
-  }
-}
-
-.groups {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-height: 520px;
-  overflow-y: auto;
-  padding-right: 4px;
-}
-
-.group-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 8px;
-  font: 600 15px / 1.3 var(--tb-font);
-  color: var(--tb-ink);
-}
-
-.group-count {
-  color: var(--tb-ink-2);
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-// Chip-botón: parece una etiqueta, pero es un <button> real (foco, teclado, lector de pantalla)
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 6px 8px 6px 14px;
-  border: none;
-  border-radius: 999px;
-  background: var(--tb-fill);
-  color: var(--tb-ink);
-  font: 500 14px / 1.2 var(--tb-font);
-  cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-
-  &:hover:not(:disabled),
-  &[aria-expanded='true'] {
-    background: var(--tb-accent-soft);
-    color: var(--tb-accent);
-  }
-
-  &:focus-visible {
-    outline: 3px solid var(--mat-sys-primary);
-    outline-offset: 1px;
-  }
-
-  &.busy {
-    opacity: 0.5;
-    cursor: progress;
-  }
-}
-
-.chip-icon {
-  font-size: 18px;
-  width: 18px;
-  height: 18px;
-  color: var(--mat-sys-on-surface-variant);
 }
 
 // ── Rutinas ─────────────────────────────────────────────
@@ -257,30 +158,13 @@
   }
 }
 
-@media (max-width: 960px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-// ── Tipo de ejercicio (fuerza / tiempo) ─────────────────
-.type-toggle {
-  height: 48px;
-  align-items: center;
-  flex-shrink: 0;
-}
-
-.chip-type,
 .type-icon {
+  margin-left: 4px;
   font-size: 16px;
   width: 16px;
   height: 16px;
-  color: var(--mat-sys-tertiary);
-}
-
-.type-icon {
-  margin-left: 4px;
   vertical-align: -3px;
+  color: var(--mat-sys-tertiary);
 }
 
 // Rutina abierta en el editor

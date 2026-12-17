@@ -34,6 +34,10 @@ public class ExercisesController : ControllerBase
         return Ok(exercises.Select(MapToDto));
     }
 
+    [HttpGet("overview")]
+    public async Task<ActionResult<IEnumerable<ExerciseOverviewDto>>> Overview() =>
+        Ok(await ExerciseCatalogService.OverviewAsync(_context, User.GetUserId()));
+
     [HttpGet("{id}")]
     public async Task<ActionResult<ExerciseDto>> GetById(int id)
     {

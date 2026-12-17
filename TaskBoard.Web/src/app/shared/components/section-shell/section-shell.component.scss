@@ -37,5 +37,19 @@ h1 {
       flex: 1;
       padding: 0 8px;
     }
+
+    // Con muchas pestañas, icono encima del nombre para que quepan todas sin desplazar
+    &.many {
+      height: auto;
+
+      a {
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+        padding: 6px 1px;
+        font-size: 11px;
+        line-height: 1.2;
+      }
+    }
   }
 }

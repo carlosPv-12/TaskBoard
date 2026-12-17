@@ -10,6 +10,9 @@ public class AppDbContext : DbContext
     }
 
     public DbSet<TaskItem> Tasks { get; set; }
+    public DbSet<Area> Areas { get; set; }
+    public DbSet<DayPlan> DayPlans { get; set; }
+    public DbSet<DayBlock> DayBlocks { get; set; }
     public DbSet<User> Users { get; set; }
     public DbSet<TimeEntry> TimeEntries { get; set; }
     public DbSet<Habit> Habits { get; set; }
@@ -25,6 +28,78 @@ public class AppDbContext : DbContext
     public DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
     public DbSet<UserProfile> UserProfiles { get; set; }
     public DbSet<BodyMeasurement> BodyMeasurements { get; set; }
+    public DbSet<ApiToken> ApiTokens { get; set; }
+    public DbSet<ApiAuditLog> ApiAuditLogs { get; set; }
+
+    /// <summary>
+    /// Al borrar una tarea, rutina, hábito o área, sus bloques se quedan sin ese enlace. Se hace aquí
+    /// porque SQL Server no admite un SET NULL en cascada con dos caminos desde Users.
+    /// </summary>
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        await UnlinkEntriesAsync(cancellationToken);
+        await UnlinkBlocksAsync<TaskItem>(t => t.Id, ids => b => ids.Contains(b.TaskItemId), b => b.TaskItemId = null, cancellationToken);
+        await UnlinkBlocksAsync<Routine>(r => r.Id, ids => b => ids.Contains(b.RoutineId), b => b.RoutineId = null, cancellationToken);
+        await UnlinkBlocksAsync<Habit>(h => h.Id, ids => b => ids.Contains(b.HabitId), b => b.HabitId = null, cancellationToken);
+        await UnlinkBlocksAsync<Area>(a => a.Id, ids => b => ids.Contains(b.AreaId), b => b.AreaId = null, cancellationToken);
+        return await base.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task UnlinkBlocksAsync<T>(
+        Func<T, int> id,
+        Func<List<int?>, System.Linq.Expressions.Expression<Func<DayBlock, bool>>> linked,
+        Action<DayBlock> unlink,
+        CancellationToken cancellationToken) where T : class
+    {
+        var deleted = ChangeTracker.Entries<T>()
+            .Where(e => e.State == EntityState.Deleted)
+            .Select(e => (int?)id(e.Entity))
+            .ToList();
+        if (deleted.Count == 0) return;
+
+        foreach (var block in await DayBlocks.Where(linked(deleted)).ToListAsync(cancellationToken))
+            unlink(block);
+    }
+
+    /// <summary>
+    /// El tiempo apuntado no se pierde nunca al borrar una tarea, un bloque o un área: solo pierde el enlace.
+    /// El de una tarea borrada conserva su área para seguir contando en el plan.
+    /// </summary>
+    private async Task UnlinkEntriesAsync(CancellationToken cancellationToken)
+    {
+        var blocks = ChangeTracker.Entries<DayBlock>().Where(e => e.State == EntityState.Deleted)
+            .Select(e => (int?)e.Entity.Id).ToList();
+        if (blocks.Count > 0)
+        {
+            foreach (var entry in await TimeEntries.Where(t => blocks.Contains(t.DayBlockId)).ToListAsync(cancellationToken))
+            {
+                // Al rehacer el día puede que ya esté movido a un bloque nuevo
+                if (blocks.Contains(entry.DayBlockId)) entry.DayBlockId = null;
+            }
+        }
+
+        var tasks = ChangeTracker.Entries<TaskItem>().Where(e => e.State == EntityState.Deleted)
+            .ToDictionary(e => (int?)e.Entity.Id, e => e.Entity.AreaId);
+        if (tasks.Count > 0)
+        {
+            var ids = tasks.Keys.ToList();
+            foreach (var entry in await TimeEntries.Where(t => ids.Contains(t.TaskItemId)).ToListAsync(cancellationToken))
+            {
+                // El valor original: EF puede haber vaciado ya el enlace al marcar el borrado
+                var taskId = Entry(entry).Property(t => t.TaskItemId).OriginalValue;
+                entry.AreaId ??= tasks[taskId];
+                entry.TaskItemId = null;
+            }
+        }
+
+        var areas = ChangeTracker.Entries<Area>().Where(e => e.State == EntityState.Deleted)
+            .Select(e => (int?)e.Entity.Id).ToList();
+        if (areas.Count > 0)
+        {
+            foreach (var entry in await TimeEntries.Where(t => areas.Contains(t.AreaId)).ToListAsync(cancellationToken))
+                entry.AreaId = null;
+        }
+    }
 
    protected override void OnModelCreating(ModelBuilder modelBuilder)
 {
@@ -45,6 +120,99 @@ public class AppDbContext : DbContext
         entity.HasOne(r => r.User)
             .WithMany()
             .HasForeignKey(r => r.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+    });
+
+    modelBuilder.Entity<Area>(entity =>
+    {
+        entity.Property(a => a.Name).HasMaxLength(60);
+        entity.Property(a => a.Color).HasMaxLength(20);
+        entity.Property(a => a.Icon).HasMaxLength(40);
+        entity.HasIndex(a => new { a.UserId, a.Name }).IsUnique();
+        entity.HasOne(a => a.User)
+            .WithMany()
+            .HasForeignKey(a => a.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+    });
+
+    modelBuilder.Entity<TaskItem>(entity =>
+    {
+        entity.Property(t => t.Description).HasMaxLength(2000);
+        entity.Property(t => t.Url).HasMaxLength(500);
+        entity.Property(t => t.ExternalKey).HasMaxLength(80);
+        entity.HasIndex(t => t.UserId);
+        entity.HasIndex(t => new { t.UserId, t.ExternalKey }).IsUnique();
+        // Sin cascada: SQL Server no admite dos caminos de borrado desde Users
+        entity.HasOne(t => t.Area)
+            .WithMany()
+            .HasForeignKey(t => t.AreaId)
+            .OnDelete(DeleteBehavior.ClientSetNull);
+        entity.HasOne(t => t.Parent)
+            .WithMany()
+            .HasForeignKey(t => t.ParentId)
+            .OnDelete(DeleteBehavior.ClientCascade);
+    });
+
+    modelBuilder.Entity<DayPlan>(entity =>
+    {
+        entity.Property(p => p.Note).HasMaxLength(4000);
+        entity.HasIndex(p => new { p.UserId, p.Date }).IsUnique();
+        entity.HasOne(p => p.User)
+            .WithMany()
+            .HasForeignKey(p => p.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+    });
+
+    modelBuilder.Entity<DayBlock>(entity =>
+    {
+        entity.Property(b => b.Title).HasMaxLength(200);
+        entity.Property(b => b.Details).HasMaxLength(4000);
+        entity.HasOne(b => b.DayPlan)
+            .WithMany(p => p.Blocks)
+            .HasForeignKey(b => b.DayPlanId)
+            .OnDelete(DeleteBehavior.Cascade);
+        entity.HasOne<TaskItem>().WithMany().HasForeignKey(b => b.TaskItemId).OnDelete(DeleteBehavior.ClientSetNull);
+        entity.HasOne<Routine>().WithMany().HasForeignKey(b => b.RoutineId).OnDelete(DeleteBehavior.ClientSetNull);
+        entity.HasOne<Habit>().WithMany().HasForeignKey(b => b.HabitId).OnDelete(DeleteBehavior.ClientSetNull);
+        entity.HasOne<Area>().WithMany().HasForeignKey(b => b.AreaId).OnDelete(DeleteBehavior.ClientSetNull);
+    });
+
+    modelBuilder.Entity<TimeEntry>(entity =>
+    {
+        entity.Property(e => e.Note).HasMaxLength(500);
+        entity.HasIndex(e => new { e.UserId, e.StartedAt });
+        // Sin cascada: borrar una tarea no puede llevarse las horas ya hechas (ver UnlinkEntriesAsync)
+        entity.HasOne(e => e.TaskItem)
+            .WithMany(t => t.TimeEntries)
+            .HasForeignKey(e => e.TaskItemId)
+            .OnDelete(DeleteBehavior.ClientSetNull);
+        entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.ClientCascade);
+        entity.HasOne(e => e.DayBlock).WithMany().HasForeignKey(e => e.DayBlockId).OnDelete(DeleteBehavior.ClientSetNull);
+        entity.HasOne<Area>().WithMany().HasForeignKey(e => e.AreaId).OnDelete(DeleteBehavior.ClientSetNull);
+    });
+
+    modelBuilder.Entity<ApiToken>(entity =>
+    {
+        entity.Property(t => t.Name).HasMaxLength(60);
+        entity.Property(t => t.Prefix).HasMaxLength(12);
+        entity.Property(t => t.TokenHash).HasMaxLength(32);
+        entity.Property(t => t.Scopes).HasMaxLength(300);
+        entity.Property(t => t.LastUsedIp).HasMaxLength(45);
+        entity.HasIndex(t => t.TokenHash).IsUnique();
+        entity.HasOne(t => t.User)
+            .WithMany()
+            .HasForeignKey(t => t.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+    });
+
+    modelBuilder.Entity<ApiAuditLog>(entity =>
+    {
+        entity.Property(a => a.Tool).HasMaxLength(80);
+        entity.HasIndex(a => new { a.ApiTokenId, a.At });
+        entity.HasIndex(a => a.At);
+        entity.HasOne(a => a.ApiToken)
+            .WithMany()
+            .HasForeignKey(a => a.ApiTokenId)
             .OnDelete(DeleteBehavior.Cascade);
     });
 

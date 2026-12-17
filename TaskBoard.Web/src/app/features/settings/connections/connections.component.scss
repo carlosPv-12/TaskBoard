@@ -1,0 +1,56 @@
+code {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.token.dead {
+  opacity: 0.55;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0;
+}
+
+.chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--tb-fill);
+  font: 400 12px / 1.5 var(--tb-font);
+  color: var(--tb-ink-2);
+}
+
+.revoke {
+  flex: none;
+  color: var(--mat-sys-error);
+}
+
+.add {
+  border-top: 0.5px solid var(--tb-separator);
+  color: var(--tb-accent);
+}
+
+.how {
+  padding: 4px 16px 12px;
+  font: 400 14px / 1.45 var(--tb-font);
+}
+
+.copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
+  border-radius: 10px;
+  background: var(--tb-fill);
+
+  code {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.tool {
+  overflow-wrap: anywhere;
+}

@@ -63,7 +63,7 @@ public class RoutinesTests
         var routine = (RoutineDto)((CreatedAtActionResult)created.Result!).Value!;
         Assert.Equal(45, routine.Exercises.Single().TargetSeconds);
 
-        var started = await db.Controller(c => new WorkoutSessionsController(c))
+        var started = await db.Controller(c => new WorkoutSessionsController(c, TestDb.Clock))
             .Start(new StartSessionDto { RoutineIds = [routine.Id] });
         var session = (WorkoutSessionDto)((CreatedAtActionResult)started.Result!).Value!;
         Assert.Equal(45, session.Exercises.Single().TargetSeconds);

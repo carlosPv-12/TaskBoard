@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard } from './core/auth/auth.guard';
+import { todayIso } from './shared/utils/local-date';
 
 export const routes: Routes = [
   {
@@ -23,6 +24,11 @@ export const routes: Routes = [
     path: '',
     canActivate: [authGuard],
     children: [
+      { path: 'day', pathMatch: 'full', redirectTo: () => `/day/${todayIso()}` },
+      {
+        path: 'day/:date',
+        loadComponent: () => import('./features/day/day.component').then(m => m.DayComponent)
+      },
       {
         path: 'tasks',
         loadChildren: () => import('./features/tasks/tasks.routes').then(m => m.TASK_ROUTES)
@@ -58,13 +64,18 @@ export const routes: Routes = [
               )
           },
           {
+            path: 'connections',
+            loadComponent: () =>
+              import('./features/settings/connections/connections.component').then(m => m.ConnectionsComponent)
+          },
+          {
             path: 'password',
             loadComponent: () =>
               import('./features/settings/password/change-password.component').then(m => m.ChangePasswordComponent)
           }
         ]
       },
-      { path: '', pathMatch: 'full', redirectTo: 'tasks' }
+      { path: '', pathMatch: 'full', redirectTo: 'day' }
     ]
   },
   { path: '**', redirectTo: '' }

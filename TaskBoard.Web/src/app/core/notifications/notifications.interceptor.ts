@@ -4,7 +4,7 @@ import { tap } from 'rxjs';
 import { NotificationService } from './notification.service';
 
 /** Cambios en hábitos o tareas: POST/PUT/DELETE a /Habits, /Tasks o /tasks/{id}/timeentries. */
-const AFFECTS_REMINDERS = /\/api\/(habits|tasks)\b/i;
+const AFFECTS_REMINDERS = /\/api\/(habits|tasks|day|time)\b/i;
 
 /**
  * Tras cualquier cambio que afecte a los recordatorios, se recalculan las notificaciones.

@@ -48,6 +48,8 @@ export class RoutineBuilderComponent {
   readonly editing = input<Routine | null>(null);
   readonly save = output<CreateRoutineRequest>();
   readonly cancelEdit = output<void>();
+  /** Se pide crear un ejercicio con ese nombre; el padre lo añade con append(). */
+  readonly createExercise = output<string>();
 
   protected readonly weekdays = WEEKDAY_NAMES.slice(1).map((name, i) => ({ value: i + 1, name }));
   protected readonly colors = ROUTINE_COLORS;
@@ -119,10 +121,15 @@ export class RoutineBuilderComponent {
   }
 
   add(event: MatAutocompleteSelectedEvent, input: HTMLInputElement): void {
-    const exercise = event.option.value as Exercise;
-    this.selected.update(list => [...list, { exercise, target: { ...EMPTY_TARGET } }]);
+    const exercise = event.option.value as Exercise | null;
+    if (exercise) this.append(exercise);
+    else this.createExercise.emit(this.query().trim());
     this.query.set('');
     input.value = '';
+  }
+
+  append(exercise: Exercise): void {
+    this.selected.update(list => [...list, { exercise, target: { ...EMPTY_TARGET } }]);
   }
 
   removeAt(index: number): void {

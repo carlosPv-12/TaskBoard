@@ -97,7 +97,7 @@ public class GymStatsTests
             benchId = bench.Id;
         }
 
-        var api = db.Controller(c => new GymStatsController(c));
+        var api = db.Controller(c => new GymStatsController(c, TestDb.Clock));
 
         var body = (BodyStatsDto)((OkObjectResult)(await api.Body()).Result!).Value!;
         var lift = body.Lifts.Single(l => l.Lift == "Press banca");
@@ -111,7 +111,7 @@ public class GymStatsTests
         Assert.Contains(stats.Records, r => r.Reps == 1 && r.LoadKg == 100);
 
         // Otro usuario no ve el ejercicio
-        var other = db.Controller(c => new GymStatsController(c), TestDb.Other);
+        var other = db.Controller(c => new GymStatsController(c, TestDb.Clock), TestDb.Other);
         Assert.IsType<NotFoundResult>((await other.Exercise(benchId)).Result);
     }
 }

@@ -5,6 +5,7 @@ using TaskBoard.Api.Data;
 using TaskBoard.Api.Dtos;
 using TaskBoard.Api.Extensions;
 using TaskBoard.Api.Models;
+using TaskBoard.Api.Services;
 
 namespace TaskBoard.Api.Controllers;
 
@@ -15,9 +16,12 @@ public class TimeEntriesController : ControllerBase
 {
     private readonly AppDbContext _context;
 
-    public TimeEntriesController(AppDbContext context)
+    private readonly TimeService _time;
+
+    public TimeEntriesController(AppDbContext context, TimeService time)
     {
         _context = context;
+        _time = time;
     }
 
     [HttpGet]
@@ -46,31 +50,18 @@ public class TimeEntriesController : ControllerBase
     {
         var userId = User.GetUserId();
 
-        var task = await _context.Tasks
-            .FirstOrDefaultAsync(t => t.Id == taskId && t.UserId == userId);
-
-        if (task is null)
+        var taskExists = await _context.Tasks.AnyAsync(t => t.Id == taskId && t.UserId == userId);
+        if (!taskExists)
         {
             return NotFound();
         }
 
-        var hasActiveEntry = await _context.TimeEntries
-            .AnyAsync(e => e.TaskItemId == taskId && e.StoppedAt == null);
-
-        if (hasActiveEntry)
+        if (await _context.TimeEntries.AnyAsync(e => e.TaskItemId == taskId && e.StoppedAt == null))
         {
             return BadRequest(new { error = "Ya hay un cronómetro activo para esta tarea." });
         }
 
-        var entry = new TimeEntry
-        {
-            TaskItemId = taskId,
-            StartedAt = DateTime.UtcNow
-        };
-
-        _context.TimeEntries.Add(entry);
-        await _context.SaveChangesAsync();
-
+        var (entry, _, _) = await _time.StartAsync(userId, taskId, null, null, EntrySource.App);
         return Ok(MapToDto(entry));
     }
 
@@ -100,8 +91,7 @@ public class TimeEntriesController : ControllerBase
             return BadRequest(new { error = "Este cronómetro ya está parado." });
         }
 
-        entry.StoppedAt = DateTime.UtcNow;
-        await _context.SaveChangesAsync();
+        await _time.StopAsync(userId, entryId);
 
         return Ok(MapToDto(entry));
     }
@@ -117,7 +107,9 @@ public class TimeEntriesController : ControllerBase
             Id = entry.Id,
             StartedAt = entry.StartedAt,
             StoppedAt = entry.StoppedAt,
-            DurationSeconds = durationSeconds
+            DurationSeconds = durationSeconds,
+            Note = entry.Note,
+            Source = entry.Source
         };
     }
 }

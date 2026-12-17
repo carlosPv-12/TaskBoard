@@ -1,0 +1,78 @@
+<h2 mat-dialog-title>{{ data.task ? 'Editar tarea' : 'Nueva tarea' }}</h2>
+<mat-dialog-content>
+  <div class="kinds" role="radiogroup" aria-label="Tipo de tarea">
+    @for (option of kinds; track option.value) {
+      <button type="button" role="radio" [attr.aria-checked]="kind() === option.value"
+        [class.selected]="kind() === option.value" (click)="kind.set(option.value)">
+        <mat-icon>{{ option.icon }}</mat-icon>
+        <span class="label">{{ option.label }}</span>
+        <span class="hint">{{ option.hint }}</span>
+      </button>
+    }
+  </div>
+
+  @if (kind(); as selected) {
+    <form [formGroup]="form" (ngSubmit)="save()">
+      <mat-form-field appearance="outline">
+        <mat-label>Título</mat-label>
+        <input matInput formControlName="title" maxlength="200" />
+        @if (form.controls.title.invalid) {
+          <mat-error>Mínimo 3 caracteres</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Área</mat-label>
+        <mat-select formControlName="areaId">
+          <mat-option [value]="null">Sin área</mat-option>
+          @for (area of data.areas; track area.id) {
+            <mat-option [value]="area.id">{{ area.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      @if (selected !== 'Simple') {
+        <mat-form-field appearance="outline">
+          <mat-label>Horas objetivo</mat-label>
+          <input matInput type="number" formControlName="hours" min="0.5" step="0.5" inputmode="decimal" />
+        </mat-form-field>
+      }
+
+      <mat-form-field appearance="outline">
+        <mat-label>Fecha límite</mat-label>
+        <input matInput type="date" formControlName="dueDate" />
+      </mat-form-field>
+
+      @if (selected !== 'Simple') {
+        <mat-form-field appearance="outline">
+          <mat-label>Enlace</mat-label>
+          <input matInput type="url" formControlName="url" placeholder="https://…" maxlength="500" />
+          @if (form.controls.url.invalid) {
+            <mat-error>Debe empezar por http:// o https://</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>El % sale de</mat-label>
+          <mat-select formControlName="progressMode">
+            <mat-option [value]="null">Automático</mat-option>
+            @for (mode of modes; track mode.value) {
+              <mat-option [value]="mode.value">{{ mode.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
+
+      <mat-form-field appearance="outline">
+        <mat-label>Notas</mat-label>
+        <textarea matInput formControlName="description" rows="3" maxlength="2000"></textarea>
+      </mat-form-field>
+    </form>
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close type="button">Cancelar</button>
+  <button mat-flat-button type="button" [disabled]="!kind()" (click)="save()">
+    {{ data.task ? 'Guardar' : 'Crear' }}
+  </button>
+</mat-dialog-actions>

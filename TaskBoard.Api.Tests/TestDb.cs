@@ -14,6 +14,7 @@ public sealed class TestDb : IDisposable
 {
     public const int Me = 1;
     public const int Other = 2;
+    public static readonly TaskBoard.Api.Services.MadridClock Clock = new(TimeProvider.System);
 
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
 

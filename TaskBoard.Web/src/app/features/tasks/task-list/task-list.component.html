@@ -1,45 +1,24 @@
 <section class="page">
   <header class="page-header">
     <p class="subtitle">
-      {{ pendingCount() }} {{ pendingCount() === 1 ? 'pendiente' : 'pendientes' }},
-      {{ doneCount() }} {{ doneCount() === 1 ? 'completada' : 'completadas' }}
+      {{ pendingCount() }} {{ pendingCount() === 1 ? 'pendiente' : 'pendientes' }}
       @if (totalTrackedSeconds() > 0) {
-        y {{ totalTrackedSeconds() | duration: 'short' }} de trabajo registrado
+        y {{ totalTrackedSeconds() | duration: 'short' }} registrados
       }
     </p>
-
-    @if (runningCount() > 0) {
-      <div class="running-badge">
-        <span class="live-dot" aria-hidden="true"></span>
-        {{ runningCount() }} {{ runningCount() === 1 ? 'cronómetro en marcha' : 'cronómetros en marcha' }}
-      </div>
-    }
+    <button mat-flat-button type="button" (click)="create()"><mat-icon>add</mat-icon> Nueva tarea</button>
   </header>
 
-  <form class="create-form" [formGroup]="createForm" (ngSubmit)="create()">
-    <mat-form-field appearance="outline" class="create-field" subscriptSizing="dynamic">
-      <mat-label>Nueva tarea</mat-label>
-      <mat-icon matPrefix>add_task</mat-icon>
-      <input matInput formControlName="title" placeholder="¿Qué tienes que hacer?" maxlength="200" />
-      @if (createForm.controls.title.hasError('minlength')) {
-        <mat-error>Mínimo 3 caracteres</mat-error>
-      }
-    </mat-form-field>
-    <button mat-flat-button type="submit" class="create-btn" [disabled]="creating()">
-      <mat-icon>add</mat-icon> Añadir
-    </button>
-  </form>
-
-  <mat-button-toggle-group
-    class="filters"
-    [value]="statusFilter()"
-    (change)="statusFilter.set($event.value)"
-    hideSingleSelectionIndicator
-    aria-label="Filtrar tareas">
-    <mat-button-toggle value="all">Todas <span class="count">{{ tasks().length }}</span></mat-button-toggle>
-    <mat-button-toggle value="pending">Pendientes <span class="count">{{ pendingCount() }}</span></mat-button-toggle>
-    <mat-button-toggle value="done">Completadas <span class="count">{{ doneCount() }}</span></mat-button-toggle>
-  </mat-button-toggle-group>
+  <div class="chips" role="group" aria-label="Filtrar tareas">
+    <button type="button" [attr.aria-pressed]="filter() === 'all'" (click)="filter.set('all')">Todas</button>
+    <button type="button" [attr.aria-pressed]="filter() === 'today'" (click)="filter.set('today')">Hoy</button>
+    <button type="button" [attr.aria-pressed]="filter() === 'long'" (click)="filter.set('long')">Largas</button>
+    @for (area of areas(); track area.id) {
+      <button type="button" [attr.aria-pressed]="filter() === area.id" (click)="filter.set(area.id)">
+        <span class="dot" [style.background]="area.color" aria-hidden="true"></span>{{ area.name }}
+      </button>
+    }
+  </div>
 
   @if (loading()) {
     <mat-progress-bar mode="indeterminate" />
@@ -50,24 +29,63 @@
       <button mat-stroked-button (click)="load()">Reintentar</button>
     </div>
   } @else {
-    <div class="task-list">
-      @for (task of visibleTasks(); track task.id) {
-        <app-task-item
-          [task]="task"
-          [entries]="entriesFor(task.id)"
-          [now]="now()"
-          [busy]="busyIds().has(task.id)"
-          (toggleDone)="toggleDone(task)"
-          (rename)="rename(task, $event)"
-          (remove)="remove(task)"
-          (startTimer)="startTimer(task)"
-          (stopTimer)="stopTimer(task, $event)" />
-      } @empty {
-        <div class="state">
-          <mat-icon>task_alt</mat-icon>
-          <p>{{ emptyMessage() }}</p>
+    @if (longTasks().length) {
+      <div class="cards">
+        @for (task of longTasks(); track task.id) {
+          <app-task-card
+            [task]="task"
+            [area]="area(task)"
+            [now]="now()"
+            [busy]="busyIds().has(task.id)"
+            (startTimer)="startTimer(task)"
+            (stopTimer)="stopTimer(task)" />
+        }
+      </div>
+    }
+
+    @if (simpleTasks().length) {
+      <div class="task-list">
+        @for (task of simpleTasks(); track task.id) {
+          <app-task-item
+            [task]="task"
+            [area]="area(task)"
+            [now]="now()"
+            [busy]="busyIds().has(task.id)"
+            (toggleDone)="toggleDone(task)"
+            (rename)="rename(task, $event)"
+            (remove)="remove(task)"
+            (startTimer)="startTimer(task)"
+            (stopTimer)="stopTimer(task)" />
+        }
+      </div>
+    }
+
+    @if (!longTasks().length && !simpleTasks().length) {
+      <div class="state">
+        <mat-icon>task_alt</mat-icon>
+        <p>{{ emptyMessage() }}</p>
+      </div>
+    }
+
+    @if (doneTasks().length) {
+      <button type="button" class="done-toggle" [attr.aria-expanded]="showDone()" (click)="showDone.set(!showDone())">
+        <mat-icon>{{ showDone() ? 'expand_more' : 'chevron_right' }}</mat-icon>
+        Completadas ({{ doneTasks().length }})
+      </button>
+      @if (showDone()) {
+        <div class="task-list">
+          @for (task of doneTasks(); track task.id) {
+            <app-task-item
+              [task]="task"
+              [area]="area(task)"
+              [now]="now()"
+              [busy]="busyIds().has(task.id)"
+              (toggleDone)="toggleDone(task)"
+              (rename)="rename(task, $event)"
+              (remove)="remove(task)" />
+          }
         </div>
       }
-    </div>
+    }
   }
 </section>
