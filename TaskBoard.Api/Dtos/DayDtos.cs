@@ -27,6 +27,10 @@ public class BlockDto
     public int PlannedMinutes { get; set; }
     public BlockStatus Status { get; set; }
     public string? Details { get; set; }
+
+    /// <summary>Tiempo cerrado apuntado en el bloque.</summary>
+    public int TrackedSeconds { get; set; }
+    public DateTime? ActiveStartedAt { get; set; }
 }
 
 public class SaveBlockDto

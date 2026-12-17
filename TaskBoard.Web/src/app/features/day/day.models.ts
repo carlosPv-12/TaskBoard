@@ -22,6 +22,9 @@ export interface DayBlock {
   plannedMinutes: number;
   status: BlockStatus;
   details: string | null;
+  /** Tiempo cerrado apuntado en el bloque. */
+  trackedSeconds: number;
+  activeStartedAt: string | null;
 }
 
 export interface Day {
@@ -32,4 +35,4 @@ export interface Day {
   blocks: DayBlock[];
 }
 
-export type SaveBlockRequest = Omit<DayBlock, 'id' | 'plannedMinutes' | 'status'>;
+export type SaveBlockRequest = Omit<DayBlock, 'id' | 'plannedMinutes' | 'status' | 'trackedSeconds' | 'activeStartedAt'>;

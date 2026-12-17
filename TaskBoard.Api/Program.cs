@@ -65,6 +65,7 @@ builder.Services.AddSingleton<MadridClock>();
 builder.Services.AddScoped<ApiTokenService>();
 builder.Services.AddScoped<TaskService>();
 builder.Services.AddScoped<DayService>();
+builder.Services.AddScoped<TimeService>();
 builder.Services.AddHostedService<AuditCleanupService>();
 builder.Services.AddTaskBoardMcp();
 

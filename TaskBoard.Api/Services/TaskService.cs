@@ -148,11 +148,16 @@ public class TaskService(AppDbContext context, MadridClock clock)
         if (task.ExternalKey?.Length > 80) throw new RuleException("La clave no puede pasar de 80 letras.");
     }
 
-    /// <summary>Borra la tarea y sus subtareas (con su tiempo).</summary>
+    /// <summary>Borra la tarea y sus subtareas. El tiempo apuntado se conserva.</summary>
     public async Task<bool> DeleteAsync(int userId, int id)
     {
         var tasks = await context.Tasks.Where(t => t.UserId == userId && (t.Id == id || t.ParentId == id)).ToListAsync();
         if (tasks.All(t => t.Id != id)) return false;
+
+        // Un cronómetro en marcha se cierra: no puede quedarse corriendo sin tarea
+        var ids = tasks.Select(t => (int?)t.Id).ToList();
+        foreach (var entry in await context.TimeEntries.Where(e => ids.Contains(e.TaskItemId) && e.StoppedAt == null).ToListAsync())
+            entry.StoppedAt = clock.UtcNow;
 
         context.Tasks.RemoveRange(tasks);
         await context.SaveChangesAsync();

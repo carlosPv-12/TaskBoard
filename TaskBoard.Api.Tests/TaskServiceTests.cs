@@ -18,7 +18,7 @@ public class TaskServiceTests : IDisposable
     private async Task TrackAsync(int taskId, int minutes)
     {
         using var context = _db.Context();
-        context.TimeEntries.Add(new TimeEntry { TaskItemId = taskId, StartedAt = _time.Utc, StoppedAt = _time.Utc.AddMinutes(minutes) });
+        context.TimeEntries.Add(new TimeEntry { UserId = TestDb.Me, TaskItemId = taskId, StartedAt = _time.Utc, StoppedAt = _time.Utc.AddMinutes(minutes) });
         await context.SaveChangesAsync();
     }
 

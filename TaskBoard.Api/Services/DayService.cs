@@ -17,13 +17,26 @@ public class DayService(AppDbContext context)
             .Include(p => p.Blocks)
             .FirstOrDefaultAsync(p => p.UserId == userId && p.Date == date);
 
+        var ids = plan?.Blocks.Select(b => (int?)b.Id).ToList() ?? [];
+        var entries = (await context.TimeEntries.AsNoTracking().Where(e => ids.Contains(e.DayBlockId)).ToListAsync())
+            .ToLookup(e => e.DayBlockId!.Value);
+
+        BlockDto WithTime(DayBlock block)
+        {
+            var dto = Map(block);
+            dto.TrackedSeconds = (int)entries[block.Id].Where(e => e.StoppedAt != null)
+                .Sum(e => (e.StoppedAt!.Value - e.StartedAt).TotalSeconds);
+            dto.ActiveStartedAt = entries[block.Id].FirstOrDefault(e => e.StoppedAt == null)?.StartedAt;
+            return dto;
+        }
+
         return new DayDto
         {
             Date = date,
             Exists = plan is not null,
             Note = plan?.Note,
             CreatedBy = plan?.CreatedBy ?? ItemSource.App,
-            Blocks = plan?.Blocks.OrderBy(b => b.Start).ThenBy(b => b.Id).Select(Map).ToList() ?? []
+            Blocks = plan?.Blocks.OrderBy(b => b.Start).ThenBy(b => b.Id).Select(WithTime).ToList() ?? []
         };
     }
 
@@ -66,9 +79,20 @@ public class DayService(AppDbContext context)
         }
         else
         {
-            if (!replace && plan.Blocks.Any(b => b.Status != BlockStatus.Pending))
-                throw new RuleException("Ese día ya tiene bloques empezados o terminados. " +
+            var oldIds = plan.Blocks.Select(b => (int?)b.Id).ToList();
+            var tracked = await context.TimeEntries.Where(e => oldIds.Contains(e.DayBlockId)).ToListAsync();
+            if (!replace && (tracked.Count > 0 || plan.Blocks.Any(b => b.Status != BlockStatus.Pending)))
+                throw new RuleException("Ese día ya tiene bloques empezados o tiempo registrado. " +
                                         "Cambia solo el bloque que haga falta o usa reemplazar=true.");
+            // El tiempo se conserva con su tarea y pasa al bloque nuevo equivalente, si lo hay
+            foreach (var entry in tracked)
+            {
+                var old = plan.Blocks.First(b => b.Id == entry.DayBlockId);
+                entry.DayBlockId = null;
+                entry.DayBlock = built.FirstOrDefault(b => entry.TaskItemId != null && b.TaskItemId == entry.TaskItemId)
+                    ?? built.FirstOrDefault(b => entry.AreaId != null && b.AreaId == entry.AreaId)
+                    ?? built.FirstOrDefault(b => b.Title == old.Title);
+            }
             context.DayBlocks.RemoveRange(plan.Blocks);
             plan.Blocks = [];
         }

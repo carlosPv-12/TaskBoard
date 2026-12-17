@@ -60,6 +60,8 @@ export interface TimeEntry {
   startedAt: string;
   stoppedAt: string | null;
   durationSeconds: number | null;
+  note?: string | null;
+  source?: 'App' | 'Claude' | 'Manual';
 }
 
 /** Sirve para crear y para editar el detalle: lo que no venga queda vacío. */

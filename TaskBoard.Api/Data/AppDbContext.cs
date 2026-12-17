@@ -37,6 +37,7 @@ public class AppDbContext : DbContext
     /// </summary>
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
+        await UnlinkEntriesAsync(cancellationToken);
         await UnlinkBlocksAsync<TaskItem>(t => t.Id, ids => b => ids.Contains(b.TaskItemId), b => b.TaskItemId = null, cancellationToken);
         await UnlinkBlocksAsync<Routine>(r => r.Id, ids => b => ids.Contains(b.RoutineId), b => b.RoutineId = null, cancellationToken);
         await UnlinkBlocksAsync<Habit>(h => h.Id, ids => b => ids.Contains(b.HabitId), b => b.HabitId = null, cancellationToken);
@@ -58,6 +59,46 @@ public class AppDbContext : DbContext
 
         foreach (var block in await DayBlocks.Where(linked(deleted)).ToListAsync(cancellationToken))
             unlink(block);
+    }
+
+    /// <summary>
+    /// El tiempo apuntado no se pierde nunca al borrar una tarea, un bloque o un área: solo pierde el enlace.
+    /// El de una tarea borrada conserva su área para seguir contando en el plan.
+    /// </summary>
+    private async Task UnlinkEntriesAsync(CancellationToken cancellationToken)
+    {
+        var blocks = ChangeTracker.Entries<DayBlock>().Where(e => e.State == EntityState.Deleted)
+            .Select(e => (int?)e.Entity.Id).ToList();
+        if (blocks.Count > 0)
+        {
+            foreach (var entry in await TimeEntries.Where(t => blocks.Contains(t.DayBlockId)).ToListAsync(cancellationToken))
+            {
+                // Al rehacer el día puede que ya esté movido a un bloque nuevo
+                if (blocks.Contains(entry.DayBlockId)) entry.DayBlockId = null;
+            }
+        }
+
+        var tasks = ChangeTracker.Entries<TaskItem>().Where(e => e.State == EntityState.Deleted)
+            .ToDictionary(e => (int?)e.Entity.Id, e => e.Entity.AreaId);
+        if (tasks.Count > 0)
+        {
+            var ids = tasks.Keys.ToList();
+            foreach (var entry in await TimeEntries.Where(t => ids.Contains(t.TaskItemId)).ToListAsync(cancellationToken))
+            {
+                // El valor original: EF puede haber vaciado ya el enlace al marcar el borrado
+                var taskId = Entry(entry).Property(t => t.TaskItemId).OriginalValue;
+                entry.AreaId ??= tasks[taskId];
+                entry.TaskItemId = null;
+            }
+        }
+
+        var areas = ChangeTracker.Entries<Area>().Where(e => e.State == EntityState.Deleted)
+            .Select(e => (int?)e.Entity.Id).ToList();
+        if (areas.Count > 0)
+        {
+            foreach (var entry in await TimeEntries.Where(t => areas.Contains(t.AreaId)).ToListAsync(cancellationToken))
+                entry.AreaId = null;
+        }
     }
 
    protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -134,6 +175,20 @@ public class AppDbContext : DbContext
         entity.HasOne<Routine>().WithMany().HasForeignKey(b => b.RoutineId).OnDelete(DeleteBehavior.ClientSetNull);
         entity.HasOne<Habit>().WithMany().HasForeignKey(b => b.HabitId).OnDelete(DeleteBehavior.ClientSetNull);
         entity.HasOne<Area>().WithMany().HasForeignKey(b => b.AreaId).OnDelete(DeleteBehavior.ClientSetNull);
+    });
+
+    modelBuilder.Entity<TimeEntry>(entity =>
+    {
+        entity.Property(e => e.Note).HasMaxLength(500);
+        entity.HasIndex(e => new { e.UserId, e.StartedAt });
+        // Sin cascada: borrar una tarea no puede llevarse las horas ya hechas (ver UnlinkEntriesAsync)
+        entity.HasOne(e => e.TaskItem)
+            .WithMany(t => t.TimeEntries)
+            .HasForeignKey(e => e.TaskItemId)
+            .OnDelete(DeleteBehavior.ClientSetNull);
+        entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.ClientCascade);
+        entity.HasOne(e => e.DayBlock).WithMany().HasForeignKey(e => e.DayBlockId).OnDelete(DeleteBehavior.ClientSetNull);
+        entity.HasOne<Area>().WithMany().HasForeignKey(e => e.AreaId).OnDelete(DeleteBehavior.ClientSetNull);
     });
 
     modelBuilder.Entity<ApiToken>(entity =>

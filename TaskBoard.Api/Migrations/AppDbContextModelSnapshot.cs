@@ -695,18 +695,40 @@ namespace TaskBoard.Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AreaId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DayBlockId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("StartedAt")
                         .HasColumnType("datetime2");
 
                     b.Property<DateTime?>("StoppedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<int>("TaskItemId")
+                    b.Property<int?>("TaskItemId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AreaId");
+
+                    b.HasIndex("DayBlockId");
+
                     b.HasIndex("TaskItemId");
+
+                    b.HasIndex("UserId", "StartedAt");
 
                     b.ToTable("TimeEntries");
                 });
@@ -1083,13 +1105,29 @@ namespace TaskBoard.Api.Migrations
 
             modelBuilder.Entity("TaskBoard.Api.Models.TimeEntry", b =>
                 {
+                    b.HasOne("TaskBoard.Api.Models.Area", null)
+                        .WithMany()
+                        .HasForeignKey("AreaId");
+
+                    b.HasOne("TaskBoard.Api.Models.DayBlock", "DayBlock")
+                        .WithMany()
+                        .HasForeignKey("DayBlockId");
+
                     b.HasOne("TaskBoard.Api.Models.TaskItem", "TaskItem")
                         .WithMany("TimeEntries")
-                        .HasForeignKey("TaskItemId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasForeignKey("TaskItemId");
+
+                    b.HasOne("TaskBoard.Api.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.ClientCascade)
                         .IsRequired();
 
+                    b.Navigation("DayBlock");
+
                     b.Navigation("TaskItem");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("TaskBoard.Api.Models.UserProfile", b =>

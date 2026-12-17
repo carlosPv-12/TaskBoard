@@ -18,6 +18,8 @@ import { ProgressBarComponent } from '../progress-bar/progress-bar.component';
 import { TaskDialogComponent, TaskDialogData } from '../task-dialog/task-dialog.component';
 import { Area, CreateTaskRequest, TASK_KINDS, TASK_STATES, Task, TaskState, TimeEntry } from '../task.models';
 import { TaskService } from '../task.service';
+import { EntryDialogComponent, EntryDialogResult } from '../../time/entry-dialog.component';
+import { TimeService } from '../../time/time.service';
 import { dueLabel, sessionSecondsOf, toRequest, totalSecondsOf } from '../task-time';
 
 /** Detalle de una tarea: progreso, pasos, registro de tiempos y notas. */
@@ -40,6 +42,7 @@ export class TaskDetailComponent {
   readonly id = input.required({ transform: numberAttribute });
 
   private readonly service = inject(TaskService);
+  private readonly time = inject(TimeService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
@@ -120,7 +123,7 @@ export class TaskDetailComponent {
   }
 
   protected removeSubtask(subtask: Task): void {
-    this.confirm('Eliminar paso', `Se eliminará "${subtask.title}" y su tiempo registrado.`)
+    this.confirm('Eliminar paso', `Se eliminará "${subtask.title}". Las horas registradas se conservan.`)
       .subscribe(() => this.run(this.service.delete(subtask.id)));
   }
 
@@ -144,8 +147,28 @@ export class TaskDetailComponent {
       });
   }
 
+  /** Apunta tiempo a mano, o corrige un tramo. */
+  protected editEntry(task: Task, entry?: TimeEntry): void {
+    this.dialog
+      .open<EntryDialogComponent, { entry?: TimeEntry }, EntryDialogResult>(EntryDialogComponent, {
+        width: '400px',
+        data: { entry }
+      })
+      .afterClosed()
+      .subscribe(result => {
+        if (!result) return;
+        const request = { taskId: task.id, ...result };
+        this.run(entry ? this.time.update(entry.id, request) : this.time.register(request));
+      });
+  }
+
+  protected removeEntry(entry: TimeEntry): void {
+    this.confirm('Eliminar tiempo', 'Se eliminará este tramo de tiempo.')
+      .subscribe(() => this.run(this.time.delete(entry.id)));
+  }
+
   protected remove(task: Task): void {
-    this.confirm('Eliminar tarea', `Se eliminará "${task.title}" con sus pasos y su tiempo. No se puede deshacer.`)
+    this.confirm('Eliminar tarea', `Se eliminará "${task.title}" con sus pasos. Las horas registradas se conservan. No se puede deshacer.`)
       .pipe(switchMap(() => this.service.delete(task.id)))
       .subscribe({
         next: () => void this.router.navigate(['/tasks/list']),

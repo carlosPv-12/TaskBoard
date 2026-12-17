@@ -141,3 +141,16 @@ input[type='range'] {
   margin: 20px 0;
   color: var(--mat-sys-error);
 }
+
+.when {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.entry-actions {
+  display: flex;
+  flex-shrink: 0;
+}

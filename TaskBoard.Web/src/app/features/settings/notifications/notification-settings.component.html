@@ -52,6 +52,22 @@
     }
   </div>
 
+  <h2 class="group-title">Horario</h2>
+  <div class="group" [class.off]="!notifications.supported">
+    <label class="row">
+      <span class="row-text">
+        <span class="row-title">Bloques del día</span>
+        <span class="row-hint">«Toca…» al empezar cada bloque y «¿Has terminado?» al cumplir lo previsto. Se programan al abrir la app.</span>
+      </span>
+      <mat-slide-toggle
+        hideIcon
+        [disabled]="!notifications.supported"
+        [checked]="settings().blocksEnabled"
+        (change)="update({ blocksEnabled: $event.checked })"
+        aria-label="Avisos del horario" />
+    </label>
+  </div>
+
   <h2 class="group-title">Tareas</h2>
   <div class="group" [class.off]="!notifications.supported">
     <label class="row">
@@ -75,7 +91,7 @@
       } @else if (nextNotification(); as next) {
         <mat-icon>schedule</mat-icon>
         Próximo aviso: {{ next.at | date: 'EEEE d' }} a las {{ next.at | date: 'HH:mm' }}
-      } @else if (settings().habitsEnabled || settings().tasksEnabled) {
+      } @else if (settings().habitsEnabled || settings().tasksEnabled || settings().blocksEnabled) {
         <mat-icon>check_circle</mat-icon>
         Nada pendiente en los próximos 7 días.
       }

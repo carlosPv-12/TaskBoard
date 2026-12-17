@@ -177,7 +177,7 @@ export class TaskListComponent {
         data: {
           title: 'Eliminar tarea',
           message: hasTime
-            ? `Se eliminará "${task.title}" junto con todo su tiempo registrado. Esta acción no se puede deshacer.`
+            ? `Se eliminará "${task.title}". Las horas registradas se conservan. Esta acción no se puede deshacer.`
             : `Se eliminará "${task.title}". Esta acción no se puede deshacer.`,
           confirmText: 'Eliminar',
           destructive: true

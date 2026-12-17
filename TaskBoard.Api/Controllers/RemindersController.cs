@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using TaskBoard.Api.Data;
 using TaskBoard.Api.Dtos;
 using TaskBoard.Api.Extensions;
+using TaskBoard.Api.Models;
 using TaskBoard.Api.Services;
 
 namespace TaskBoard.Api.Controllers;
@@ -60,10 +61,36 @@ public class RemindersController : ControllerBase
             })
             .ToListAsync();
 
+        // Bloques pendientes de la semana, con su hora ya en UTC
+        var blocks = (await _context.DayBlocks.AsNoTracking()
+                .Include(b => b.DayPlan)
+                .Where(b => b.DayPlan!.UserId == userId && b.DayPlan.Date >= today && b.DayPlan.Date < today.AddDays(7)
+                    && b.Status == BlockStatus.Pending && b.Kind != BlockKind.Break)
+                .ToListAsync())
+            .Select(b => new BlockReminderDto(b.Id, b.Title, _clock.ToUtc(b.DayPlan!.Date.ToDateTime(b.Start)),
+                b.PlannedMinutes, b.DayPlan.Date))
+            .ToList();
+
+        // Si el cronómetro va en un bloque, cuándo cumplirá lo previsto
+        TimerReminderDto? timer = null;
+        var running = await _context.TimeEntries.AsNoTracking().Include(e => e.DayBlock)
+            .FirstOrDefaultAsync(e => e.UserId == userId && e.StoppedAt == null && e.DayBlockId != null);
+        if (running?.DayBlock is { Status: BlockStatus.Pending or BlockStatus.InProgress } block)
+        {
+            var closed = (await _context.TimeEntries.AsNoTracking()
+                    .Where(e => e.DayBlockId == block.Id && e.StoppedAt != null)
+                    .ToListAsync())
+                .Sum(e => (e.StoppedAt!.Value - e.StartedAt).TotalSeconds);
+            timer = new TimerReminderDto(block.Title,
+                DateTime.SpecifyKind(running.StartedAt.AddSeconds(block.PlannedMinutes * 60 - closed), DateTimeKind.Utc));
+        }
+
         return Ok(new RemindersDto
         {
             Date = today,
             WeekStart = weekStart,
+            Blocks = blocks,
+            Timer = timer,
             Habits = habits,
             Tasks = tasks
                 .Select(t => new TaskReminderDto

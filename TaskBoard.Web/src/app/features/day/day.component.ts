@@ -23,6 +23,7 @@ import { Habit } from '../habits/habit.models';
 import { HabitService } from '../habits/habit.service';
 import { Area, Task } from '../tasks/task.models';
 import { TaskService } from '../tasks/task.service';
+import { TimeService } from '../time/time.service';
 import { BlockDialogComponent, BlockDialogData } from './block-dialog.component';
 import { BLOCK_KINDS, BlockStatus, Day, DayBlock, SaveBlockRequest } from './day.models';
 import { DayService } from './day.service';
@@ -47,6 +48,7 @@ export class DayComponent {
   readonly date = input.required<string>();
 
   private readonly days = inject(DayService);
+  private readonly timer = inject(TimeService);
   private readonly taskService = inject(TaskService);
   private readonly routineService = inject(RoutineService);
   private readonly habitService = inject(HabitService);
@@ -65,6 +67,7 @@ export class DayComponent {
   readonly busy = signal(false);
   readonly time = signal(madridTime());
   readonly today = signal(todayIso());
+  readonly now = signal(Date.now());
 
   protected readonly isToday = computed(() => this.date() === this.today());
   protected readonly title = computed(() => parseIsoDate(this.date()));
@@ -80,7 +83,7 @@ export class DayComponent {
       if (block.kind === 'Break') continue;
       const total = totals.get(block.areaId) ?? { planned: 0, done: 0 };
       total.planned += block.plannedMinutes;
-      if (block.status === 'Done') total.done += block.plannedMinutes;
+      total.done += this.seconds(block) / 60;
       totals.set(block.areaId, total);
     }
     return [...totals].map(([areaId, total]) => ({
@@ -98,11 +101,19 @@ export class DayComponent {
       });
     });
 
-    const timer = setInterval(() => {
+    const clock = setInterval(() => {
       this.time.set(madridTime());
       this.today.set(todayIso());
     }, 30_000);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    inject(DestroyRef).onDestroy(() => clearInterval(clock));
+
+    // Cada segundo solo mientras algún bloque tenga el cronómetro en marcha
+    effect(onCleanup => {
+      if (!this.day()?.blocks.some(b => b.activeStartedAt)) return;
+      this.now.set(Date.now());
+      const tick = setInterval(() => this.now.set(Date.now()), 1000);
+      onCleanup(() => clearInterval(tick));
+    });
   }
 
   load(): void {
@@ -140,6 +151,27 @@ export class DayComponent {
 
   protected isCurrent(block: DayBlock): boolean {
     return this.isToday() && block.start.slice(0, 5) <= this.time() && this.time() < block.end.slice(0, 5);
+  }
+
+  /** Segundos reales del bloque, contando lo que está en marcha. */
+  protected seconds(block: DayBlock): number {
+    const running = block.activeStartedAt ? Math.max(0, (this.now() - Date.parse(block.activeStartedAt)) / 1000) : 0;
+    return Math.floor(block.trackedSeconds + running);
+  }
+
+  protected percent(block: DayBlock): number {
+    return Math.min(100, (this.seconds(block) / (block.plannedMinutes * 60)) * 100);
+  }
+
+  protected toggleTimer(block: DayBlock): void {
+    this.run(block.activeStartedAt ? this.timer.stop() : this.timer.start({ blockId: block.id }));
+  }
+
+  /** Solo se puede apuntar en algo con área o tarea, y hoy. */
+  protected canTime(block: DayBlock): boolean {
+    if (block.activeStartedAt) return true;
+    return this.isToday() && (block.areaId !== null || block.taskItemId !== null)
+      && (block.status === 'Pending' || block.status === 'InProgress');
   }
 
   protected areaName(block: DayBlock): string | undefined {

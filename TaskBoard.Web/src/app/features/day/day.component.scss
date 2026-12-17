@@ -131,6 +131,30 @@ article {
   overflow-wrap: anywhere;
 }
 
+.real {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 8px 0 0;
+  font: 400 12px / 1.3 var(--tb-font);
+  color: var(--tb-ink-2);
+  font-variant-numeric: tabular-nums;
+
+  .track {
+    flex: 1;
+    height: 5px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--tb-fill);
+  }
+
+  .fill {
+    height: 100%;
+    background: var(--block-color, var(--tb-accent));
+    transition: width 0.6s ease;
+  }
+}
+
 .buttons {
   display: flex;
   flex-wrap: wrap;

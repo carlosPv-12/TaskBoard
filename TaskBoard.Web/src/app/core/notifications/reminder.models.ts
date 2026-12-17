@@ -4,6 +4,16 @@ export interface Reminders {
   weekStart: string; // lunes de esa semana
   habits: HabitReminder[];
   tasks: TaskReminder[];
+  blocks?: BlockReminder[];
+  timer?: { title: string; endsAtUtc: string } | null;
+}
+
+export interface BlockReminder {
+  id: number;
+  title: string;
+  startUtc: string;
+  plannedMinutes: number;
+  date: string;
 }
 
 export interface HabitReminder {
@@ -26,12 +36,15 @@ export interface NotificationSettings {
   /** "HH:mm" */
   habitsTime: string;
   tasksEnabled: boolean;
+  /** «Toca…» al empezar cada bloque y «¿Has terminado?». */
+  blocksEnabled: boolean;
 }
 
 export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   habitsEnabled: true,
   habitsTime: '20:00',
-  tasksEnabled: true
+  tasksEnabled: true,
+  blocksEnabled: true
 };
 
 /** Una notificación ya decidida: cuándo, qué dice y a qué pantalla lleva al pulsarla. */

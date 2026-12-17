@@ -410,3 +410,167 @@ GO
 
 
 ```
+
+### TimeTracking (bloque E): CAMBIA una columna (`TaskItemId` pasa a opcional) y rellena `UserId`
+
+```sql
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217131204_TimeTracking'
+)
+BEGIN
+    DECLARE @var nvarchar(max);
+    SELECT @var = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[TimeEntries]') AND [c].[name] = N'TaskItemId');
+    IF @var IS NOT NULL EXEC(N'ALTER TABLE [TimeEntries] DROP CONSTRAINT ' + @var + ';');
+    ALTER TABLE [TimeEntries] ALTER COLUMN [TaskItemId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217131204_TimeTracking'
+)
+BEGIN
+    ALTER TABLE [TimeEntries] ADD [AreaId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217131204_TimeTracking'
+)
+BEGIN
+    ALTER TABLE [TimeEntries] ADD [DayBlockId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217131204_TimeTracking'
+)
+BEGIN
+    ALTER TABLE [TimeEntries] ADD [Note] nvarchar(500) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217131204_TimeTracking'
+)
+BEGIN
+    ALTER TABLE [TimeEntries] ADD [Source] int NOT NULL DEFAULT 0;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217131204_TimeTracking'
+)
+BEGIN
+    ALTER TABLE [TimeEntries] ADD [UserId] int NOT NULL DEFAULT 0;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217131204_TimeTracking'
+)
+BEGIN
+    EXEC(N'UPDATE e SET e.[UserId] = t.[UserId] FROM [TimeEntries] e INNER JOIN [Tasks] t ON t.[Id] = e.[TaskItemId]');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217131204_TimeTracking'
+)
+BEGIN
+    CREATE INDEX [IX_TimeEntries_AreaId] ON [TimeEntries] ([AreaId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217131204_TimeTracking'
+)
+BEGIN
+    CREATE INDEX [IX_TimeEntries_DayBlockId] ON [TimeEntries] ([DayBlockId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217131204_TimeTracking'
+)
+BEGIN
+    CREATE INDEX [IX_TimeEntries_UserId_StartedAt] ON [TimeEntries] ([UserId], [StartedAt]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217131204_TimeTracking'
+)
+BEGIN
+    ALTER TABLE [TimeEntries] ADD CONSTRAINT [FK_TimeEntries_Areas_AreaId] FOREIGN KEY ([AreaId]) REFERENCES [Areas] ([Id]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217131204_TimeTracking'
+)
+BEGIN
+    ALTER TABLE [TimeEntries] ADD CONSTRAINT [FK_TimeEntries_DayBlocks_DayBlockId] FOREIGN KEY ([DayBlockId]) REFERENCES [DayBlocks] ([Id]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217131204_TimeTracking'
+)
+BEGIN
+    ALTER TABLE [TimeEntries] ADD CONSTRAINT [FK_TimeEntries_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217131204_TimeTracking'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261217131204_TimeTracking', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+
+```
+
+### KeepTimeOnTaskDelete (bloque E): solo restricciones, el tiempo ya no se borra con su tarea
+
+```sql
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217131650_KeepTimeOnTaskDelete'
+)
+BEGIN
+    ALTER TABLE [TimeEntries] DROP CONSTRAINT [FK_TimeEntries_Tasks_TaskItemId];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217131650_KeepTimeOnTaskDelete'
+)
+BEGIN
+    ALTER TABLE [TimeEntries] ADD CONSTRAINT [FK_TimeEntries_Tasks_TaskItemId] FOREIGN KEY ([TaskItemId]) REFERENCES [Tasks] ([Id]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217131650_KeepTimeOnTaskDelete'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261217131650_KeepTimeOnTaskDelete', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+
+```

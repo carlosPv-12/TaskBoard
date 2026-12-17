@@ -9,6 +9,7 @@ import { AuthService } from './core/auth/auth.service';
 import { NativeService } from './core/native/native.service';
 import { NotificationService } from './core/notifications/notification.service';
 import { ActiveSessionService } from './features/gym/services/active-session.service';
+import { TimerWatchService } from './features/time/timer-watch.service';
 import { RestControlsComponent } from './features/gym/rest-controls/rest-controls.component';
 
 type Section = 'day' | 'tasks' | 'habits' | 'gym';
@@ -71,6 +72,9 @@ export class App {
 
     // Recordatorios locales: se programan al iniciar sesión y se recalculan con cada cambio
     inject(NotificationService);
+
+    // «¿Has terminado?» cuando el cronómetro cumple lo previsto
+    inject(TimerWatchService);
 
     // El acento de color depende de la sección: se marca en <html> para que llegue
     // también a menús, diálogos y avisos, que se pintan fuera del <main>.

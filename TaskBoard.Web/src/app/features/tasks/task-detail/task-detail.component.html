@@ -84,15 +84,29 @@
   <div class="panel list">
     @for (entry of entries(); track entry.id) {
       <div class="row">
-        <span>{{ entry.startedAt | date: 'EEE d MMM, HH:mm' }}</span>
+        <span class="when">
+          {{ entry.startedAt | date: 'EEE d MMM, HH:mm' }}
+          @if (entry.note) { <span class="meta">{{ entry.note }}</span> }
+        </span>
         <span class="meta">
           @if (entry.stoppedAt) { {{ entry.durationSeconds | duration: 'short' }} } @else { en marcha }
         </span>
+        @if (entry.stoppedAt) {
+          <span class="entry-actions">
+            <button mat-icon-button type="button" (click)="editEntry(task, entry)" aria-label="Corregir tramo">
+              <mat-icon>edit</mat-icon>
+            </button>
+            <button mat-icon-button type="button" (click)="removeEntry(entry)" aria-label="Eliminar tramo">
+              <mat-icon>close</mat-icon>
+            </button>
+          </span>
+        }
       </div>
     } @empty {
       <p class="meta empty">Sin tiempo registrado.</p>
     }
   </div>
+  <button mat-button type="button" (click)="editEntry(task)"><mat-icon>more_time</mat-icon> Apuntar tiempo</button>
 
   <button mat-button class="delete" type="button" (click)="remove(task)">
     <mat-icon>delete</mat-icon> Eliminar tarea

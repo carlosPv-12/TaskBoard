@@ -69,7 +69,7 @@ public class TasksController : ControllerBase
         // El fin del periodo anterior coincide exactamente con el inicio del actual
 
         var entries = await _context.TimeEntries
-            .Where(te => te.TaskItem!.UserId == userId &&
+            .Where(te => te.UserId == userId &&
                          te.StartedAt < periodEndUtc &&
                          (te.StoppedAt == null || te.StoppedAt > previousStartUtc))
             .Select(te => new { te.StartedAt, te.StoppedAt })

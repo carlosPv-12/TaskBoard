@@ -97,6 +97,7 @@ const screens = [
 // Diálogos y pantallas que se abren con un clic: [nombre, url, función que abre]
 const text = (re) => (p) => p.getByRole('button', { name: re }).first().click();
 const dialogs = [
+  ['dialogo-apuntar-tiempo', `/tasks/${longTask.id}`, p => p.getByRole('button', { name: /apuntar tiempo/i }).click()],
   ['dialogo-bloque', `/day/${todayMadrid}`, p => p.getByRole('button', { name: /añadir bloque/i }).click()],
   ['dialogo-tarea-nueva', '/tasks/list', async p => {
     await p.getByRole('button', { name: /nueva tarea/i }).click();

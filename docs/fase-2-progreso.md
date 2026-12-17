@@ -70,3 +70,27 @@
 - Al borrar una tarea, rutina o hábito, el bloque se conserva sin el enlace.
 
 **Pregunta pendiente:** ninguna.
+
+## 2026-12-17 14:14 · Bloque E: tiempo (pendiente de la migración)
+**Hecho**
+- Servicio único de tiempo, `/api/time`, herramientas `tiempo_*`, minutos reales en los bloques, ▶/⏹, corrección manual, «¿Has terminado?» y avisos del horario.
+- `dotnet test` 97/97 y la web compila. Sin aplicar la migración ni pasar `test:mobile`, sin commit.
+
+**Decisiones**
+- El endpoint antiguo de cronómetro (APK 1.2) usa el mismo servicio: empezar uno para el otro.
+- `tiempo_resumen` pide `tasks:read` (es de solo lectura); el resto, `time:write`.
+- Cerrar «¿Has terminado?» sin responder equivale a «15 min más».
+- Ajustes → Notificaciones tiene un interruptor nuevo para los avisos del horario (activado).
+
+**Pregunta pendiente:** visto bueno a la migración `TimeTracking` (SQL en `fase-2-resultado.md`).
+
+## 2026-12-17 14:21 · Bloque E: tiempo, terminado
+**Hecho**
+- Aplicadas en local `TimeTracking` (con tu visto bueno) y `KeepTimeOnTaskDelete` (solo restricciones).
+- Comprobados tus dos puntos, con una prueba por caso: rehacer el día, borrar bloque, borrar área y borrar tarea conservan el tiempo.
+- `dotnet test` 101/101, `test:mobile` 105, y recorrido en navegador de ▶ y «¿Has terminado?».
+
+**Decisiones**
+- Al borrar una tarea, su cronómetro en marcha se para y los avisos de la app dicen que las horas se conservan.
+
+**Pregunta pendiente:** ninguna.
