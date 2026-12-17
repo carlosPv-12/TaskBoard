@@ -658,3 +658,75 @@ END;
 COMMIT;
 GO
 ```
+
+### BrainNotes (hito 2.2, bloque G): solo tablas nuevas
+
+```sql
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217183153_BrainNotes'
+)
+BEGIN
+    CREATE TABLE [BrainCaptures] (
+        [Id] int NOT NULL IDENTITY,
+        [UserId] int NOT NULL,
+        [ClientId] nvarchar(40) NULL,
+        [Path] nvarchar(400) NOT NULL,
+        [Type] nvarchar(20) NOT NULL,
+        [Text] nvarchar(max) NOT NULL,
+        [Link] nvarchar(2000) NULL,
+        [Source] nvarchar(20) NOT NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_BrainCaptures] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_BrainCaptures_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217183153_BrainNotes'
+)
+BEGIN
+    CREATE TABLE [BrainNotes] (
+        [Path] nvarchar(400) COLLATE Latin1_General_100_BIN2 NOT NULL,
+        [Sha] nvarchar(64) NOT NULL,
+        [Title] nvarchar(300) NOT NULL,
+        [Folder] nvarchar(400) NOT NULL,
+        [Frontmatter] nvarchar(max) NOT NULL,
+        [Content] nvarchar(max) NOT NULL,
+        [Links] nvarchar(max) NOT NULL,
+        [UpdatedAt] datetime2 NOT NULL,
+        [SyncedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_BrainNotes] PRIMARY KEY ([Path])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217183153_BrainNotes'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_BrainCaptures_UserId_ClientId] ON [BrainCaptures] ([UserId], [ClientId]) WHERE [ClientId] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217183153_BrainNotes'
+)
+BEGIN
+    CREATE INDEX [IX_BrainCaptures_UserId_CreatedAt] ON [BrainCaptures] ([UserId], [CreatedAt]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217183153_BrainNotes'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261217183153_BrainNotes', N'10.0.12');
+END;
+
+COMMIT;
+GO
+```

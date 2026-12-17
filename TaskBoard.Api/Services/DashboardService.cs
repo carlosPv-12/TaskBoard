@@ -24,6 +24,7 @@ public class DashboardService(AppDbContext context, MadridClock clock)
         ["tasks"] = ["M", "L"],
         ["plan"] = ["M", "L"],
         ["body"] = ["S", "M"],
+        ["brain"] = ["M"],
         ["ask"] = ["S"]
     };
 

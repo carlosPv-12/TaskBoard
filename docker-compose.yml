@@ -39,6 +39,9 @@ services:
       # Cors__AllowedOrigins__1: "https://localhost"
       App__FrontendUrl: ${FRONTEND_URL:?Falta FRONTEND_URL}
       # Vacía = no se envían emails (LogEmailSender)
+      # Cerebro (opcional): sin token o sin dueño queda desconectado
+      Brain__GitHubToken: ${BRAIN_GITHUB_TOKEN:-}
+      Brain__OwnerEmail: ${BRAIN_OWNER_EMAIL:-}
       Resend__ApiKey: ${RESEND_API_KEY:-}
       # ":-" aplica el valor por defecto si RESEND_FROM no existe o está vacía
       # (vacía sustituiría al valor de appsettings.json y Resend rechazaría el envío)

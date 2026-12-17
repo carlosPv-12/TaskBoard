@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using TaskBoard.Api.Middleware;
 using TaskBoard.Api.Services;
+using TaskBoard.Api.Services.Brain;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
@@ -68,6 +69,25 @@ builder.Services.AddScoped<DayService>();
 builder.Services.AddScoped<TimeService>();
 builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<HomeWidgetService>();
+
+// Cerebro: caché de las notas de GitHub. Sin token o sin dueño, queda desconectado
+builder.Services.Configure<BrainOptions>(builder.Configuration.GetSection("Brain"));
+builder.Services.AddSingleton<BrainSyncState>();
+builder.Services.AddScoped<BrainAccess>();
+builder.Services.AddScoped<BrainQueryService>();
+builder.Services.AddScoped<BrainCaptureService>();
+builder.Services.AddScoped<BrainSynchronizer>();
+builder.Services.AddHostedService<BrainSyncService>();
+builder.Services.AddHttpClient<IGitHubBrainClient, GitHubBrainClient>(client =>
+{
+    // La dirección solo se puede cambiar en desarrollo: en producción el token no sale de GitHub
+    var url = builder.Environment.IsDevelopment() ? builder.Configuration["Brain:ApiUrl"] : null;
+    client.BaseAddress = new Uri(url ?? "https://api.github.com/");
+    client.Timeout = TimeSpan.FromSeconds(20);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("TaskBoard");
+    client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+    client.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
+});
 builder.Services.AddHostedService<AuditCleanupService>();
 builder.Services.AddTaskBoardMcp();
 

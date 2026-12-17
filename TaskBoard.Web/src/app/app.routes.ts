@@ -46,6 +46,10 @@ export const routes: Routes = [
         loadChildren: () => import('./features/gym/gym.routes').then(m => m.GYM_ROUTES)
       },
       {
+        path: 'brain',
+        loadChildren: () => import('./features/brain/brain.routes').then(m => m.BRAIN_ROUTES)
+      },
+      {
         path: 'settings',
         children: [
           {

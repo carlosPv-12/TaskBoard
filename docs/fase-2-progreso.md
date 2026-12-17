@@ -127,3 +127,19 @@
 - Corregido: los botones del catálogo se leían todos como «Añadir».
 
 **Pregunta pendiente:** ninguna.
+
+## 2026-12-17 19:43 · Bloque G: cerebro
+**Hecho**
+- Caché de notas desde GitHub, capturas, `/api/brain/*`, herramientas `cerebro_*`, pestaña Cerebro, «+ Idea» con cola sin conexión y widget Cerebro. Migración `BrainNotes` (solo tablas nuevas).
+- `dotnet test` 121/121; `test:mobile` 43 comprobaciones por ancho (360, 390, 412) sin fallos, contra un GitHub simulado (`tests/fake-github.mjs`).
+- Con tu token, solo lectura: sincroniza y lee preguntas, bitácora e hitos. No he escrito nada en tu repositorio.
+
+**Decisiones**
+- El cerebro solo lo ve la cuenta de `Brain:OwnerEmail`; sin ella queda desconectado (la app admite registros).
+- En las notas no se cargan imágenes ni HTML activo.
+- La API REST del cerebro admite tokens con permiso `brain:*` (como decía el plan) y registra su uso.
+- En la tabla de hitos, las filas sin año heredan el de la anterior; las que solo dicen el mes no se muestran.
+- El paquete inicial de la web pasa 13 kB del aviso de 600 kB.
+- «Compartir con TaskBoard» en Android: pendiente (la especificación permite dejarlo).
+
+**Pregunta pendiente:** qué es la «semana de descarga» del widget Plan 2027 (cómo se sabe que toca). De momento no se muestra.

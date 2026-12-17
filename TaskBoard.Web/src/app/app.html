@@ -47,6 +47,12 @@
   }
 }
 
-<main class="content" [class.with-tabbar]="auth.isAuthenticated()">
+@if (auth.isAuthenticated() && brain.connected() && !activeSession.session() && !native.keyboardOpen()) {
+  <button mat-fab type="button" class="idea" (click)="capture()" aria-label="Apuntar una idea" title="+ Idea">
+    <mat-icon>lightbulb</mat-icon>
+  </button>
+}
+
+<main class="content" [class.with-tabbar]="auth.isAuthenticated()" [class.with-fab]="brain.connected()">
   <router-outlet />
 </main>

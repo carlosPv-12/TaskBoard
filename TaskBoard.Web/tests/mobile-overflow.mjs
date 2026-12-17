@@ -80,6 +80,9 @@ if (!(await call(token, `/day/${todayMadrid}`)).data?.blocks.length) {
 
 const screens = [
   ['inicio', '/home'],
+  // Con la API apuntando a tests/fake-github.mjs (sin él, salen como «sin conectar»)
+  ['cerebro', '/brain/today'], ['cerebro-capturas', '/brain/captures'],
+  ['cerebro-nota', '/brain/note?path=20-Notas%2FCriptografia.md'],
   ['hoy', `/day/${todayMadrid}`], ['hoy-vacio', '/day/2030-01-01'],
   ['tareas-detalle', `/tasks/${longTask.id}`],
   ['tareas', '/tasks/list'], ['tareas-estadisticas', '/tasks/stats'],
@@ -98,6 +101,17 @@ const screens = [
 // Diálogos y pantallas que se abren con un clic: [nombre, url, función que abre]
 const text = (re) => (p) => p.getByRole('button', { name: re }).first().click();
 const dialogs = [
+  ['dialogo-idea', '/home', async p => {
+    // Con un entreno en curso el botón se oculta: aquí se simula que no lo hay
+    await p.route(/api\/workoutsessions\/active/i, r => r.fulfill({ status: 204 }));
+    await p.reload();
+    await p.getByRole('button', { name: 'Apuntar una idea' }).click();
+    await p.getByRole('radio', { name: 'Enlace' }).click();
+  }],
+  ['cerebro-buscar', '/brain/search', async p => {
+    await p.getByRole('searchbox').fill('cripto');
+    await p.locator('.result').first().waitFor();
+  }],
   ['inicio-edicion', '/home', p => p.getByRole('button', { name: 'Editar Inicio' }).click()],
   ['dialogo-widget', '/home', async p => {
     await p.getByRole('button', { name: 'Editar Inicio' }).click();
@@ -193,10 +207,11 @@ for (const width of WIDTHS) {
     await check(name);
   }
   for (const [name, url, open] of dialogs) {
+    await page.unrouteAll();
     await page.goto(BASE + url);
     await page.waitForTimeout(700);
     // Solo «editar rutina» no abre diálogo: rellena el editor de la propia página
-    const opened = { 'rutina-editar': 'app-routine-builder .edit-note', 'inicio-edicion': '.grid.editing' }[name] ?? '.mat-mdc-dialog-container';
+    const opened = { 'rutina-editar': 'app-routine-builder .edit-note', 'inicio-edicion': '.grid.editing', 'dialogo-idea': '.mat-bottom-sheet-container', 'cerebro-buscar': '.result' }[name] ?? '.mat-mdc-dialog-container';
     try { await open(page); await page.waitForSelector(opened, { timeout: 4000 }); }
     catch { console.log(`salta ${width}px ${name}: no se pudo abrir`); continue; }
     await check(name);

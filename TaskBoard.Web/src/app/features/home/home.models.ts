@@ -3,7 +3,7 @@ import { Task } from '../tasks/task.models';
 import { ActiveTimer } from '../time/time.service';
 
 export type WidgetSize = 'S' | 'M' | 'L';
-export type WidgetType = 'today' | 'timer' | 'gym' | 'habits' | 'tasks' | 'plan' | 'body' | 'ask';
+export type WidgetType = 'today' | 'timer' | 'gym' | 'habits' | 'tasks' | 'plan' | 'body' | 'brain' | 'ask';
 
 export interface WidgetSettings {
   areaId?: number | null;
@@ -38,6 +38,7 @@ export const WIDGETS: readonly WidgetMeta[] = [
   { type: 'tasks', name: 'Tareas largas', icon: 'rocket_launch', description: 'Cursos y proyectos con su %', sizes: ['M', 'L'] },
   { type: 'plan', name: 'Plan 2027', icon: 'donut_large', description: 'Avance, horas y exámenes', sizes: ['M', 'L'] },
   { type: 'body', name: 'Cuerpo', icon: 'monitor_weight', description: 'Peso y evolución', sizes: ['S', 'M'] },
+  { type: 'brain', name: 'Cerebro', icon: 'psychology', description: 'Preguntas y capturas', sizes: ['M'] },
   { type: 'ask', name: 'Preguntar a Claude', icon: 'forum', description: 'Abre la app de Claude', sizes: ['S'] }
 ];
 
