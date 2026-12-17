@@ -18,6 +18,7 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
     <!-- Dependencias transitivas de Microsoft.Data.SqlClient con vulnerabilidades (NU1902/NU1903): se fijan a la versión corregida. -->
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />

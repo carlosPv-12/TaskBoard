@@ -37,6 +37,11 @@ const token = auth.data.token;
 // Un entreno en curso con una rutina, para ver también la barra y el detalle
 let active = (await call(token, '/workoutsessions/active')).data;
 let startedHere = false;
+// Un entreno de otro día saca el aviso "¿Terminaste el entreno de ayer?", que tapa los botones
+if (active?.startedAt && Date.now() - Date.parse(active.startedAt) > 12 * 3600 * 1000) {
+  await call(token, `/workoutsessions/${active.id}/finish`, 'POST', {});
+  active = null;
+}
 if (!active) {
   const routines = (await call(token, '/routines')).data ?? [];
   const started = await call(token, '/workoutsessions/start', 'POST', { routineIds: routines.slice(0, 2).map(r => r.id) });
@@ -57,7 +62,7 @@ const screens = [
   ['gym-entreno-en-curso', `/gym/sessions/${active?.id}`],
   ...(finished ? [['gym-resumen', `/gym/sessions/${finished.id}/summary`], ['gym-entreno-terminado', `/gym/sessions/${finished.id}`]] : []),
   ['ajustes', '/settings'], ['ajustes-cuerpo', '/settings/body'], ['ajustes-entreno', '/settings/gym'],
-  ['ajustes-notificaciones', '/settings/notifications'], ['ajustes-contrasena', '/settings/password']
+  ['ajustes-notificaciones', '/settings/notifications'], ['ajustes-conexiones', '/settings/connections'], ['ajustes-contrasena', '/settings/password']
 ];
 
 // Diálogos y pantallas que se abren con un clic: [nombre, url, función que abre]
@@ -73,6 +78,7 @@ const dialogs = [
     await p.locator('.routine-card button[aria-label="Más acciones"]').first().click();
     await p.getByRole('menuitem', { name: /editar/i }).first().click();
   }],
+  ['dialogo-token', '/settings/connections', p => p.getByRole('button', { name: /crear token/i }).click()],
   ['dialogo-clasificar', '/gym/routines', p => p.getByRole('button', { name: /clasificar/i }).first().click()]
 ];
 

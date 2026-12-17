@@ -58,6 +58,11 @@ export const routes: Routes = [
               )
           },
           {
+            path: 'connections',
+            loadComponent: () =>
+              import('./features/settings/connections/connections.component').then(m => m.ConnectionsComponent)
+          },
+          {
             path: 'password',
             loadComponent: () =>
               import('./features/settings/password/change-password.component').then(m => m.ChangePasswordComponent)

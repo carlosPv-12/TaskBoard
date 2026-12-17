@@ -25,6 +25,8 @@ public class AppDbContext : DbContext
     public DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
     public DbSet<UserProfile> UserProfiles { get; set; }
     public DbSet<BodyMeasurement> BodyMeasurements { get; set; }
+    public DbSet<ApiToken> ApiTokens { get; set; }
+    public DbSet<ApiAuditLog> ApiAuditLogs { get; set; }
 
    protected override void OnModelCreating(ModelBuilder modelBuilder)
 {
@@ -45,6 +47,31 @@ public class AppDbContext : DbContext
         entity.HasOne(r => r.User)
             .WithMany()
             .HasForeignKey(r => r.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+    });
+
+    modelBuilder.Entity<ApiToken>(entity =>
+    {
+        entity.Property(t => t.Name).HasMaxLength(60);
+        entity.Property(t => t.Prefix).HasMaxLength(12);
+        entity.Property(t => t.TokenHash).HasMaxLength(32);
+        entity.Property(t => t.Scopes).HasMaxLength(300);
+        entity.Property(t => t.LastUsedIp).HasMaxLength(45);
+        entity.HasIndex(t => t.TokenHash).IsUnique();
+        entity.HasOne(t => t.User)
+            .WithMany()
+            .HasForeignKey(t => t.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+    });
+
+    modelBuilder.Entity<ApiAuditLog>(entity =>
+    {
+        entity.Property(a => a.Tool).HasMaxLength(80);
+        entity.HasIndex(a => new { a.ApiTokenId, a.At });
+        entity.HasIndex(a => a.At);
+        entity.HasOne(a => a.ApiToken)
+            .WithMany()
+            .HasForeignKey(a => a.ApiTokenId)
             .OnDelete(DeleteBehavior.Cascade);
     });
 

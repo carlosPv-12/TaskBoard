@@ -246,6 +246,8 @@ public class AuthController : ControllerBase
             session.RevokedAt = now;
         }
 
+        await ApiTokenService.RevokeAllAsync(_context, stored.UserId, now);
+
         // Un único SaveChanges: contraseña, enlace usado y sesiones revocadas, todo o nada.
         await _context.SaveChangesAsync();
 
@@ -290,6 +292,8 @@ public class AuthController : ControllerBase
         {
             session.RevokedAt = now;
         }
+
+        await ApiTokenService.RevokeAllAsync(_context, user.Id, now);
 
         // IssueTokensAsync hace el SaveChanges: contraseña, sesiones revocadas y sesión nueva, todo o nada
         return Ok(await IssueTokensAsync(user));
