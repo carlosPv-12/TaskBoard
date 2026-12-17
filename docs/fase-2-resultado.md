@@ -627,3 +627,34 @@ GO
 
 
 ```
+
+### UserDashboard (hito 2.2, bloque F): solo una tabla nueva
+
+```sql
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217152727_UserDashboard'
+)
+BEGIN
+    CREATE TABLE [UserDashboards] (
+        [UserId] int NOT NULL,
+        [LayoutJson] nvarchar(max) NOT NULL,
+        [UpdatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_UserDashboards] PRIMARY KEY ([UserId]),
+        CONSTRAINT [FK_UserDashboards_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217152727_UserDashboard'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261217152727_UserDashboard', N'10.0.12');
+END;
+
+COMMIT;
+GO
+```

@@ -66,6 +66,8 @@ builder.Services.AddScoped<ApiTokenService>();
 builder.Services.AddScoped<TaskService>();
 builder.Services.AddScoped<DayService>();
 builder.Services.AddScoped<TimeService>();
+builder.Services.AddScoped<DashboardService>();
+builder.Services.AddScoped<HomeWidgetService>();
 builder.Services.AddHostedService<AuditCleanupService>();
 builder.Services.AddTaskBoardMcp();
 

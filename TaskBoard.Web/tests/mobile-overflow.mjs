@@ -79,6 +79,7 @@ if (!(await call(token, `/day/${todayMadrid}`)).data?.blocks.length) {
 }
 
 const screens = [
+  ['inicio', '/home'],
   ['hoy', `/day/${todayMadrid}`], ['hoy-vacio', '/day/2030-01-01'],
   ['tareas-detalle', `/tasks/${longTask.id}`],
   ['tareas', '/tasks/list'], ['tareas-estadisticas', '/tasks/stats'],
@@ -97,6 +98,11 @@ const screens = [
 // Diálogos y pantallas que se abren con un clic: [nombre, url, función que abre]
 const text = (re) => (p) => p.getByRole('button', { name: re }).first().click();
 const dialogs = [
+  ['inicio-edicion', '/home', p => p.getByRole('button', { name: 'Editar Inicio' }).click()],
+  ['dialogo-widget', '/home', async p => {
+    await p.getByRole('button', { name: 'Editar Inicio' }).click();
+    await p.getByRole('button', { name: /añadir widget/i }).click();
+  }],
   ['dialogo-apuntar-tiempo', `/tasks/${longTask.id}`, p => p.getByRole('button', { name: /apuntar tiempo/i }).click()],
   ['dialogo-bloque', `/day/${todayMadrid}`, p => p.getByRole('button', { name: /añadir bloque/i }).click()],
   ['dialogo-tarea-nueva', '/tasks/list', async p => {
@@ -190,7 +196,7 @@ for (const width of WIDTHS) {
     await page.goto(BASE + url);
     await page.waitForTimeout(700);
     // Solo «editar rutina» no abre diálogo: rellena el editor de la propia página
-    const opened = name === 'rutina-editar' ? 'app-routine-builder .edit-note' : '.mat-mdc-dialog-container';
+    const opened = { 'rutina-editar': 'app-routine-builder .edit-note', 'inicio-edicion': '.grid.editing' }[name] ?? '.mat-mdc-dialog-container';
     try { await open(page); await page.waitForSelector(opened, { timeout: 4000 }); }
     catch { console.log(`salta ${width}px ${name}: no se pudo abrir`); continue; }
     await check(name);

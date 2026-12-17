@@ -24,6 +24,10 @@ export const routes: Routes = [
     path: '',
     canActivate: [authGuard],
     children: [
+      {
+        path: 'home',
+        loadComponent: () => import('./features/home/home.component').then(m => m.HomeComponent)
+      },
       { path: 'day', pathMatch: 'full', redirectTo: () => `/day/${todayIso()}` },
       {
         path: 'day/:date',
@@ -75,7 +79,7 @@ export const routes: Routes = [
           }
         ]
       },
-      { path: '', pathMatch: 'full', redirectTo: 'day' }
+      { path: '', pathMatch: 'full', redirectTo: 'home' }
     ]
   },
   { path: '**', redirectTo: '' }

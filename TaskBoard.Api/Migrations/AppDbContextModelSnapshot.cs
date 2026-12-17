@@ -757,6 +757,23 @@ namespace TaskBoard.Api.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("TaskBoard.Api.Models.UserDashboard", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LayoutJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("UserDashboards");
+                });
+
             modelBuilder.Entity("TaskBoard.Api.Models.UserProfile", b =>
                 {
                     b.Property<int>("Id")
@@ -1126,6 +1143,17 @@ namespace TaskBoard.Api.Migrations
                     b.Navigation("DayBlock");
 
                     b.Navigation("TaskItem");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("TaskBoard.Api.Models.UserDashboard", b =>
+                {
+                    b.HasOne("TaskBoard.Api.Models.User", "User")
+                        .WithOne()
+                        .HasForeignKey("TaskBoard.Api.Models.UserDashboard", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("User");
                 });

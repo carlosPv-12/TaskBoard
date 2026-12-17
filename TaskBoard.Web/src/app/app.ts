@@ -12,7 +12,7 @@ import { ActiveSessionService } from './features/gym/services/active-session.ser
 import { TimerWatchService } from './features/time/timer-watch.service';
 import { RestControlsComponent } from './features/gym/rest-controls/rest-controls.component';
 
-type Section = 'day' | 'tasks' | 'habits' | 'gym';
+type Section = 'home' | 'tasks' | 'habits' | 'gym';
 
 interface NavItem {
   path: string;
@@ -36,7 +36,7 @@ export class App {
   private readonly document = inject(DOCUMENT);
 
   protected readonly navItems: NavItem[] = [
-    { path: '/day', label: 'Hoy', icon: 'today', section: 'day' },
+    { path: '/home', label: 'Inicio', icon: 'home', section: 'home' },
     { path: '/tasks', label: 'Tareas', icon: 'checklist', section: 'tasks' },
     { path: '/habits', label: 'Hábitos', icon: 'self_improvement', section: 'habits' },
     { path: '/gym', label: 'Gimnasio', icon: 'fitness_center', section: 'gym' }
@@ -59,8 +59,11 @@ export class App {
     return id !== undefined && new RegExp(`^/gym/sessions/${id}(\\?|$)`).test(this.url());
   });
 
-  private readonly section = computed(
-    () => this.navItems.find(item => this.url().startsWith(item.path))?.section ?? null
+  // La vista de un día cuelga de Inicio
+  private readonly section = computed(() =>
+    this.url().startsWith('/day')
+      ? 'home'
+      : (this.navItems.find(item => this.url().startsWith(item.path))?.section ?? null)
   );
 
   constructor() {

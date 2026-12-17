@@ -101,3 +101,29 @@
 - Recorrido con MCP Inspector en local, correcto.
 
 **Pendiente de ti:** revisar y desplegar. No empiezo el 2.2 hasta que me lo digas. Nada subido a remoto.
+
+## 2026-12-17 17:00 · Bloque F: Inicio con widgets
+**Hecho**
+- Rama `feat/fase-2-inicio-cerebro` desde `main`. Tabla `UserDashboards` (solo añade, aplicada en local), `/api/home/*` y la pantalla Inicio con edición, arrastre y catálogo.
+- «Hoy» sale de la barra; `/day/:fecha` se abre desde su widget. La app arranca en Inicio.
+
+**Decisiones**
+- «Fondo oscuro y acento naranja»: la app sigue el tema del sistema como hasta ahora; Inicio usa el acento naranja. No fuerzo el modo oscuro.
+- «Ejercicios que han mejorado»: mejor 1RM estimado de los últimos 30 días frente a lo anterior.
+- Plan 2027: cuentan las horas desde el 17-12-2026 en todas las áreas menos Personal; los hitos son todas las tareas de tipo Meta.
+- Vaciar Inicio se respeta; los tipos de widget desconocidos se ignoran.
+- «Semana de descarga» y el widget Cerebro dependen de las notas: van en el bloque G.
+
+## 2026-12-17 17:01 · Bloque F: pendiente de la prueba móvil completa
+- Claude Code paró la API local y la prueba móvil porque el PC se quedó casi sin memoria. A 360 px pasaron 32 comprobaciones, incluidas las tres de Inicio; faltan las últimas 6 de 360 y todas las de 390 y 412. Sin commit.
+- **Pendiente de ti:** liberar memoria y avisarme. Para el bloque G, guardar el token de GitHub en user-secrets (`Brain:GitHubToken`).
+
+## 2026-12-17 19:28 · Bloque F: terminado
+**Tus respuestas:** Inicio usa el acento y el tema comunes (quitado el naranja); hitos = tareas Meta, aprobado; prueba móvil de un ancho en un ancho y sin servidores encendidos al acabar.
+
+**Hecho**
+- `test:mobile` a 360, 390 y 412 por separado: 38 comprobaciones cada uno, sin fallos. `dotnet test` 106/106.
+- Recorrido en navegador del modo edición: tamaño, arrastre, quitar, añadir y que persista.
+- Corregido: los botones del catálogo se leían todos como «Añadir».
+
+**Pregunta pendiente:** ninguna.

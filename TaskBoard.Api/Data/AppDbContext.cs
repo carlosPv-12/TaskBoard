@@ -30,6 +30,7 @@ public class AppDbContext : DbContext
     public DbSet<BodyMeasurement> BodyMeasurements { get; set; }
     public DbSet<ApiToken> ApiTokens { get; set; }
     public DbSet<ApiAuditLog> ApiAuditLogs { get; set; }
+    public DbSet<UserDashboard> UserDashboards { get; set; }
 
     /// <summary>
     /// Al borrar una tarea, rutina, hábito o área, sus bloques se quedan sin ese enlace. Se hace aquí
@@ -151,6 +152,13 @@ public class AppDbContext : DbContext
             .WithMany()
             .HasForeignKey(t => t.ParentId)
             .OnDelete(DeleteBehavior.ClientCascade);
+    });
+
+    modelBuilder.Entity<UserDashboard>(entity =>
+    {
+        entity.HasKey(d => d.UserId);
+        entity.HasOne(d => d.User).WithOne().HasForeignKey<UserDashboard>(d => d.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     });
 
     modelBuilder.Entity<DayPlan>(entity =>

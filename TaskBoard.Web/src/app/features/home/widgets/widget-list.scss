@@ -1,0 +1,122 @@
+// Estilo compartido por el contenido de todos los widgets
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+p { margin: 0; }
+ul { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+a { color: inherit; text-decoration: none; }
+h3 { margin: 6px 0 0; font: 600 13px / 1.3 var(--tb-font); color: var(--tb-ink-2); }
+a[mat-flat-button], a[mat-stroked-button], button[mat-flat-button], button[mat-stroked-button] { align-self: flex-start; }
+
+.empty, .meta, .label { color: var(--tb-ink-2); }
+.meta { font: 400 12px / 1.3 var(--tb-font); font-variant-numeric: tabular-nums; }
+.title { font: 600 15px / 1.3 var(--tb-font); overflow-wrap: anywhere; }
+.big { font: 700 32px / 1.1 var(--tb-font-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.big small { font-size: 16px; color: var(--tb-ink-2); }
+.more { font: 500 13px / 1 var(--tb-font); color: var(--tb-accent); }
+
+.note {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--tb-accent-soft);
+  font: 400 13px / 1.4 var(--tb-font);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.text { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
+
+.pair {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+
+  > :first-child { min-width: 0; overflow-wrap: anywhere; }
+  strong { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+}
+
+.up { color: var(--tb-habits); }
+
+.bar {
+  display: block;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--tb-fill);
+
+  span {
+    display: block;
+    height: 100%;
+    background: var(--color, var(--tb-accent));
+    transition: width 0.6s ease;
+  }
+}
+
+.stats {
+  display: flex;
+  gap: 16px;
+
+  span { display: flex; flex-direction: column; font: 400 12px / 1.3 var(--tb-font); color: var(--tb-ink-2); }
+  strong { font: 700 22px / 1.2 var(--tb-font-display); color: var(--tb-ink); font-variant-numeric: tabular-nums; }
+  &.column { flex-direction: column; gap: 6px; }
+}
+
+// Bloques del día
+li:has(.hour) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding-left: 8px;
+  border-left: 3px solid var(--color, var(--tb-separator));
+
+  &.current { border-radius: 8px; background: var(--tb-accent-soft); }
+  &.done .title, &.skipped .title { text-decoration: line-through; color: var(--tb-ink-2); }
+}
+
+.hour { font: 600 13px / 1 var(--tb-font); font-variant-numeric: tabular-nums; }
+
+// Casillas de hábitos
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  mat-icon { flex-shrink: 0; width: 28px; height: 28px; font-size: 28px; color: var(--tb-ink-2); transition: color 0.2s ease, transform 0.2s ease; }
+  &.done mat-icon { color: var(--tb-habits); transform: scale(1.1); font-variation-settings: 'FILL' 1; }
+}
+
+// Anillo del plan
+.summary { display: flex; align-items: center; gap: 16px; }
+
+.ring {
+  width: 96px;
+  height: 96px;
+  flex-shrink: 0;
+
+  circle { fill: none; stroke-width: 4; }
+  .track { stroke: var(--tb-fill); }
+  .value { stroke: var(--tb-accent); stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; transition: stroke-dasharray 0.8s ease; }
+  text { fill: var(--tb-ink); font: 700 10px var(--tb-font-display); text-anchor: middle; }
+}
+
+.spark {
+  width: 100%;
+  height: 32px;
+
+  polyline { fill: none; stroke: var(--tb-accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+}
