@@ -66,11 +66,10 @@
           </span>
           <span class="option-group">{{ exercise.muscleGroup }}</span>
         </mat-option>
-      } @empty {
-        <mat-option disabled>
-          {{ exercises().length === 0 ? 'Crea primero algún ejercicio en el catálogo' : 'Sin resultados' }}
-        </mat-option>
       }
+      <mat-option [value]="null" class="create-option">
+        ＋ Crear ejercicio nuevo{{ query().trim() ? ' «' + query().trim() + '»' : '' }}
+      </mat-option>
     </mat-autocomplete>
   </mat-form-field>
 

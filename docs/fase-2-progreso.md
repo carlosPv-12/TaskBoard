@@ -18,3 +18,18 @@
 - Aviso al móvil: hook `Notification` en `~/.claude/settings.json` (fuera del repositorio), probado.
 
 **Pregunta pendiente:** ninguna.
+
+## 2026-12-17 13:51 · Bloque B: Ejercicios en su pestaña
+**Hecho**
+- Pestaña Gimnasio → Ejercicios con carga, músculos, rutinas y última marca; al tocar se abre el progreso.
+- Rutinas queda solo para rutinas, con «＋ Crear ejercicio nuevo» dentro del editor.
+- `GET /api/exercises/overview` y herramienta `gym_ejercicios_listar`. Sin migración.
+- `dotnet test` 83/83 y `test:mobile` 87 comprobaciones.
+
+**Decisiones**
+- La «última marca» es la mejor serie (más peso) del último entreno terminado.
+- El mismo diálogo sirve para crear y editar un ejercicio.
+- En el móvil, las secciones con más de 3 pestañas ponen el icono encima del nombre (con 5 no cabían).
+- La prueba móvil falla ahora si hay pestañas ocultas y exige que el diálogo se abra de verdad.
+
+**Pregunta pendiente:** ninguna.

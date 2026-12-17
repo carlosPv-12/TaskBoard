@@ -83,6 +83,40 @@ public class GymTools(AppDbContext context, MadridClock clock)
         return (await GymStatsService.ExerciseAsync(context, userId, matches[0].Id))!;
     }
 
+    [McpServerTool(Name = "gym_ejercicios_listar", Title = "Catálogo de ejercicios", ReadOnly = true)]
+    [RequiresScope(ApiScopes.GymRead)]
+    [Description("Ejercicios del usuario con su grupo muscular, tipo de carga, rutinas y última marca.")]
+    public async Task<object> Exercises(
+        ClaimsPrincipal user,
+        [Description("Filtro opcional por nombre o grupo muscular")] string? buscar = null)
+    {
+        var userId = user.GetUserId();
+        var wanted = ExerciseClassifier.Normalize(buscar ?? "");
+        var overview = (await ExerciseCatalogService.OverviewAsync(context, userId)).ToDictionary(o => o.ExerciseId);
+        var exercises = await context.Exercises.AsNoTracking()
+            .Where(e => e.UserId == userId)
+            .OrderBy(e => e.Name)
+            .ToListAsync();
+
+        return exercises
+            .Where(e => ExerciseClassifier.Normalize(e.Name).Contains(wanted)
+                || ExerciseClassifier.Normalize(e.MuscleGroup).Contains(wanted))
+            .Select(e => new
+            {
+                nombre = e.Name,
+                grupo = e.MuscleGroup,
+                secundarios = e.SecondaryMuscleGroups.Split(',', StringSplitOptions.RemoveEmptyEntries),
+                tipo = e.Type == ExerciseType.Time ? "tiempo" : "fuerza",
+                carga = e.LoadMode.ToString(),
+                rutinas = overview[e.Id].Routines,
+                ultimaFecha = overview[e.Id].LastDate,
+                ultimoPeso = overview[e.Id].LastWeight,
+                ultimasReps = overview[e.Id].LastReps,
+                ultimosSegundos = overview[e.Id].LastSeconds
+            })
+            .ToList();
+    }
+
     [McpServerTool(Name = "cuerpo_resumen", Title = "Resumen corporal", ReadOnly = true)]
     [RequiresScope(ApiScopes.GymRead)]
     [Description("Peso, grasa, IMC y su evolución.")]

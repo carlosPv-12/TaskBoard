@@ -22,6 +22,16 @@ export interface Exercise {
   secondaryMuscleGroups: string[];
 }
 
+/** Rutinas y última marca de un ejercicio. */
+export interface ExerciseOverview {
+  exerciseId: number;
+  routines: string[];
+  lastDate: string | null;
+  lastWeight: number | null;
+  lastReps: number | null;
+  lastSeconds: number | null;
+}
+
 export interface CreateExerciseRequest {
   name: string;
   muscleGroup: string;

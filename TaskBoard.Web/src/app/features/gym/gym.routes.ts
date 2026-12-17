@@ -5,7 +5,8 @@ import { SectionTab } from '../../shared/components/section-shell/section-shell.
 const GYM_TABS: SectionTab[] = [
   { path: 'today', label: 'Entreno', icon: 'play_circle' },
   { path: 'calendar', label: 'Calendario', icon: 'calendar_month' },
-  { path: 'routines', label: 'Rutinas', icon: 'fitness_center' },
+  { path: 'routines', label: 'Rutinas', icon: 'list_alt' },
+  { path: 'exercises', label: 'Ejercicios', icon: 'fitness_center' },
   { path: 'progress', label: 'Progreso', icon: 'show_chart' }
 ];
 
@@ -27,6 +28,10 @@ export const GYM_ROUTES: Routes = [
       {
         path: 'routines',
         loadComponent: () => import('./routines/routines.component').then(m => m.RoutinesComponent)
+      },
+      {
+        path: 'exercises',
+        loadComponent: () => import('./exercises/exercises.component').then(m => m.ExercisesComponent)
       },
       {
         path: 'progress',

@@ -20,7 +20,9 @@ import {
 } from '../models/exercise.models';
 
 export interface ExerciseDialogData {
-  exercise: Exercise;
+  /** Sin ejercicio, el diálogo crea uno nuevo. */
+  exercise?: Exercise;
+  initialName?: string;
   /** Nombres del resto del catálogo, para detectar duplicados. */
   otherNames: string[];
 }
@@ -44,26 +46,37 @@ export interface ExerciseDialogData {
 })
 export class ExerciseDialogComponent {
   protected readonly data = inject<ExerciseDialogData>(MAT_DIALOG_DATA);
+  protected readonly creating = !this.data.exercise;
+  private readonly exercise: Exercise = this.data.exercise ?? {
+    id: 0,
+    name: this.data.initialName ?? '',
+    muscleGroup: '',
+    type: 'Strength',
+    loadMode: 'External',
+    bodyweightFactor: null,
+    isUnilateral: false,
+    secondaryMuscleGroups: []
+  };
   private readonly dialogRef = inject<MatDialogRef<ExerciseDialogComponent, UpdateExerciseRequest>>(MatDialogRef);
   private readonly fb = inject(FormBuilder);
 
   /** Si el ejercicio tiene un grupo antiguo que no está en la lista (creado desde Swagger), se conserva como opción. */
-  protected readonly muscleGroups: readonly string[] = MUSCLE_GROUPS.includes(
-    this.data.exercise.muscleGroup as (typeof MUSCLE_GROUPS)[number]
-  )
-    ? MUSCLE_GROUPS
-    : [this.data.exercise.muscleGroup, ...MUSCLE_GROUPS];
+  protected readonly muscleGroups: readonly string[] =
+    !this.exercise.muscleGroup ||
+    MUSCLE_GROUPS.includes(this.exercise.muscleGroup as (typeof MUSCLE_GROUPS)[number])
+      ? MUSCLE_GROUPS
+      : [this.exercise.muscleGroup, ...MUSCLE_GROUPS];
 
   protected readonly loadModes = LOAD_MODES;
 
   readonly form = this.fb.nonNullable.group({
-    loadMode: [this.data.exercise.loadMode as LoadMode],
-    bodyweightFactor: [this.data.exercise.bodyweightFactor ?? 1, [Validators.min(0), Validators.max(1.2)]],
-    isUnilateral: [this.data.exercise.isUnilateral],
-    secondaryMuscleGroups: [this.data.exercise.secondaryMuscleGroups],
-    name: [this.data.exercise.name, [Validators.required, Validators.minLength(2)]],
-    muscleGroup: [this.data.exercise.muscleGroup, Validators.required],
-    type: [this.data.exercise.type as ExerciseType]
+    loadMode: [this.exercise.loadMode as LoadMode],
+    bodyweightFactor: [this.exercise.bodyweightFactor ?? 1, [Validators.min(0), Validators.max(1.2)]],
+    isUnilateral: [this.exercise.isUnilateral],
+    secondaryMuscleGroups: [this.exercise.secondaryMuscleGroups],
+    name: [this.exercise.name, [Validators.required, Validators.minLength(2)]],
+    muscleGroup: [this.exercise.muscleGroup, Validators.required],
+    type: [this.exercise.type as ExerciseType]
   });
 
   submit(): void {

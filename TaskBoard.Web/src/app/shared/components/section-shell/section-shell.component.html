@@ -2,7 +2,7 @@
   <header class="section-header">
     <h1>{{ heading() }}</h1>
 
-    <nav class="tb-segmented" [attr.aria-label]="'Apartados de ' + heading()">
+    <nav class="tb-segmented" [class.many]="tabs().length > 3" [attr.aria-label]="'Apartados de ' + heading()">
       @for (tab of tabs(); track tab.path) {
         <a [routerLink]="tab.path" routerLinkActive="active" ariaCurrentWhenActive="page">
           <mat-icon>{{ tab.icon }}</mat-icon>

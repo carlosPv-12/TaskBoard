@@ -6,6 +6,7 @@ import {
   CreateExerciseRequest,
   Exercise,
   ExerciseClassification,
+  ExerciseOverview,
   UpdateExerciseRequest
 } from '../models/exercise.models';
 
@@ -16,6 +17,10 @@ export class ExerciseService {
 
   getAll(): Observable<Exercise[]> {
     return this.http.get<Exercise[]>(this.baseUrl);
+  }
+
+  overview(): Observable<ExerciseOverview[]> {
+    return this.http.get<ExerciseOverview[]>(`${this.baseUrl}/overview`);
   }
 
   /** Con dryRun = true solo devuelve lo que cambiaría. */

@@ -51,10 +51,15 @@ if (!active) {
 const finished = (await call(token, '/workoutsessions')).data?.find(s => s.status === 'Finished');
 const exercises = (await call(token, '/exercises')).data ?? [];
 
+// El diálogo de clasificar solo sale si queda algún ejercicio por clasificar
+if (!(await call(token, '/exercises/auto-classify?dryRun=true', 'POST')).data?.length) {
+  await call(token, '/exercises', 'POST', { name: 'Flexiones de prueba', muscleGroup: 'Pecho', type: 'Strength' });
+}
+
 const screens = [
   ['tareas', '/tasks/list'], ['tareas-estadisticas', '/tasks/stats'],
   ['habitos', '/habits/week'], ['habitos-estadisticas', '/habits/stats'],
-  ['gym-entreno', '/gym/today'], ['gym-calendario', '/gym/calendar'], ['gym-rutinas', '/gym/routines'],
+  ['gym-entreno', '/gym/today'], ['gym-calendario', '/gym/calendar'], ['gym-rutinas', '/gym/routines'], ['gym-ejercicios', '/gym/exercises'],
   ['gym-progreso-resumen', '/gym/progress?tab=overview'],
   ['gym-progreso-ejercicio', `/gym/progress?tab=exercise&exercise=${exercises[0]?.id ?? 0}`],
   ['gym-progreso-musculos', '/gym/progress?tab=muscles'], ['gym-progreso-cuerpo', '/gym/progress?tab=body'],
@@ -70,7 +75,7 @@ const text = (re) => (p) => p.getByRole('button', { name: re }).first().click();
 const dialogs = [
   ['dialogo-medicion', '/settings/body', p => p.locator('button.add').first().click()],
   ['dialogo-terminar-entreno', `/gym/sessions/${active?.id}`, p => p.locator('.finish-btn').click()],
-  ['dialogo-ejercicio-editar', '/gym/routines', async p => {
+  ['dialogo-ejercicio-editar', '/gym/exercises', async p => {
     await p.locator('button[aria-label^="Acciones para"]').first().click();
     await p.getByRole('menuitem', { name: /editar/i }).first().click();
   }],
@@ -79,7 +84,11 @@ const dialogs = [
     await p.getByRole('menuitem', { name: /editar/i }).first().click();
   }],
   ['dialogo-token', '/settings/connections', p => p.getByRole('button', { name: /crear token/i }).click()],
-  ['dialogo-clasificar', '/gym/routines', p => p.getByRole('button', { name: /clasificar/i }).first().click()]
+  ['dialogo-ejercicio-nuevo', '/gym/routines', async p => {
+    await p.getByPlaceholder('Busca por nombre o grupo muscular').fill('zzz');
+    await p.getByRole('option', { name: /crear ejercicio nuevo/i }).click();
+  }],
+  ['dialogo-clasificar', '/gym/exercises', p => p.getByRole('button', { name: /clasificar/i }).first().click()]
 ];
 
 async function measure(page) {
@@ -111,7 +120,9 @@ async function measure(page) {
     const smallFields = [...document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea')]
       .filter(el => el.getBoundingClientRect().width > 0 && parseFloat(getComputedStyle(el).fontSize) < 16)
       .map(el => `${el.tagName.toLowerCase()}${el.getAttribute('formcontrolname') ? '[' + el.getAttribute('formcontrolname') + ']' : ''} ${getComputedStyle(el).fontSize}`);
-    return { smallFields, scrollWidth: doc.scrollWidth, clientWidth: vw, bodyScrollWidth: document.body.scrollWidth, offenders: offenders.slice(0, 8).map(o => o.text) };
+    // Las pestañas de una sección deben verse todas, sin desplazar la barra
+    const hiddenTabs = [...document.querySelectorAll('.tb-segmented')].some(el => el.scrollWidth > el.clientWidth + 1);
+    return { hiddenTabs, smallFields, scrollWidth: doc.scrollWidth, clientWidth: vw, bodyScrollWidth: document.body.scrollWidth, offenders: offenders.slice(0, 8).map(o => o.text) };
   });
 }
 
@@ -137,6 +148,7 @@ for (const width of WIDTHS) {
     if (m.smallFields.length) { console.log(`FALLA ${width}px ${name}: campos con letra < 16 px: ${m.smallFields.join(', ')}`); failures.push(`${width}px ${name} (letra)`); }
     console.log(`${bad ? 'FALLA' : 'ok   '} ${width}px ${name}: scrollWidth ${m.scrollWidth} / clientWidth ${m.clientWidth}${bad && m.offenders.length ? '\n        ' + m.offenders.join('\n        ') : ''}`);
     if (bad) failures.push(`${width}px ${name}`);
+    if (m.hiddenTabs) { console.log(`FALLA ${width}px ${name}: hay pestañas ocultas`); failures.push(`${width}px ${name} (pestañas)`); }
     if (SHOTS && width === 360) await page.screenshot({ path: path.join(SHOTS, `movil-${name}-360.png`), fullPage: false });
   };
 
@@ -147,7 +159,9 @@ for (const width of WIDTHS) {
   for (const [name, url, open] of dialogs) {
     await page.goto(BASE + url);
     await page.waitForTimeout(700);
-    try { await open(page); await page.waitForSelector('.mat-mdc-dialog-container, app-routine-builder', { timeout: 4000 }); }
+    // Solo «editar rutina» no abre diálogo: rellena el editor de la propia página
+    const opened = name === 'rutina-editar' ? 'app-routine-builder .edit-note' : '.mat-mdc-dialog-container';
+    try { await open(page); await page.waitForSelector(opened, { timeout: 4000 }); }
     catch { console.log(`salta ${width}px ${name}: no se pudo abrir`); continue; }
     await check(name);
   }

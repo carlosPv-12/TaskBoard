@@ -8,119 +8,6 @@
   </div>
 } @else {
   <div class="layout">
-    <!-- ── Catálogo de ejercicios ── -->
-    <section class="panel">
-      <header class="panel-header">
-        <h2>Ejercicios</h2>
-        <p>{{ exercises().length }} en el catálogo · pulsa uno para editarlo o eliminarlo</p>
-        @if (exercises().length > 0) {
-          <button mat-stroked-button type="button" (click)="classify()">
-            <mat-icon>auto_fix_high</mat-icon>
-            Clasificar cómo se cargan
-          </button>
-        }
-      </header>
-
-      <form class="exercise-form" [formGroup]="exerciseForm" (ngSubmit)="createExercise()">
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="name-field">
-          <mat-label>Nombre</mat-label>
-          <input matInput formControlName="name" placeholder="Ej: Press banca" maxlength="100" />
-          @if (exerciseForm.controls.name.hasError('duplicate')) {
-            <mat-error>Ya existe un ejercicio con ese nombre</mat-error>
-          } @else if (exerciseForm.controls.name.hasError('required')) {
-            <mat-error>El nombre es obligatorio</mat-error>
-          } @else if (exerciseForm.controls.name.hasError('minlength')) {
-            <mat-error>Mínimo 2 caracteres</mat-error>
-          }
-        </mat-form-field>
-
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="group-field">
-          <mat-label>Grupo muscular</mat-label>
-          <mat-select formControlName="muscleGroup">
-            @for (group of muscleGroups; track group) {
-              <mat-option [value]="group">{{ group }}</mat-option>
-            }
-          </mat-select>
-          @if (exerciseForm.controls.muscleGroup.hasError('required')) {
-            <mat-error>Elige un grupo</mat-error>
-          }
-        </mat-form-field>
-
-        <mat-button-toggle-group
-          formControlName="type"
-          class="type-toggle"
-          hideSingleSelectionIndicator
-          aria-label="Tipo de ejercicio">
-          <mat-button-toggle value="Strength" matTooltip="Peso y repeticiones" aria-label="Fuerza">
-            <mat-icon>fitness_center</mat-icon>
-          </mat-button-toggle>
-          <mat-button-toggle value="Time" matTooltip="Tiempo (plancha, cinta...)" aria-label="Tiempo">
-            <mat-icon>timer</mat-icon>
-          </mat-button-toggle>
-        </mat-button-toggle-group>
-
-        <button mat-flat-button type="submit" class="add-btn" [disabled]="creatingExercise()">
-          <mat-icon>add</mat-icon> Añadir
-        </button>
-      </form>
-
-      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
-        <mat-icon matPrefix>search</mat-icon>
-        <input
-          matInput
-          placeholder="Buscar por nombre o grupo"
-          [value]="search()"
-          (input)="search.set($any($event.target).value)" />
-        @if (search()) {
-          <button mat-icon-button matSuffix (click)="search.set('')" aria-label="Limpiar búsqueda">
-            <mat-icon>close</mat-icon>
-          </button>
-        }
-      </mat-form-field>
-
-      <div class="groups">
-        @for (item of exerciseGroups(); track item.group) {
-          <div class="group">
-            <h3 class="group-title">
-              {{ item.group }}
-              <span class="group-count">{{ item.exercises.length }}</span>
-            </h3>
-            <div class="chips">
-              @for (exercise of item.exercises; track exercise.id) {
-                <button
-                  type="button"
-                  class="chip"
-                  [class.busy]="busyExerciseIds().has(exercise.id)"
-                  [disabled]="busyExerciseIds().has(exercise.id)"
-                  [matMenuTriggerFor]="exerciseMenu"
-                  [attr.aria-label]="'Acciones para ' + exercise.name">
-                  @if (exercise.type === 'Time') {
-                    <mat-icon class="chip-type" aria-label="Ejercicio de tiempo">timer</mat-icon>
-                  }
-                  {{ exercise.name }}
-                  <mat-icon class="chip-icon">expand_more</mat-icon>
-                </button>
-                <mat-menu #exerciseMenu="matMenu">
-                  <button mat-menu-item (click)="editExercise(exercise)">
-                    <mat-icon>edit</mat-icon>
-                    <span>Editar</span>
-                  </button>
-                  <button mat-menu-item class="danger" (click)="deleteExercise(exercise)">
-                    <mat-icon>delete</mat-icon>
-                    <span>Eliminar</span>
-                  </button>
-                </mat-menu>
-              }
-            </div>
-          </div>
-        } @empty {
-          <p class="empty">
-            {{ search() ? 'Ningún ejercicio coincide con la búsqueda.' : 'El catálogo está vacío. Añade tu primer ejercicio.' }}
-          </p>
-        }
-      </div>
-    </section>
-
     <!-- ── Rutinas ── -->
     <section class="panel">
       <header class="panel-header">
@@ -133,7 +20,8 @@
         [saving]="savingRoutine()"
         [editing]="editingRoutine()"
         (save)="saveRoutine($event)"
-        (cancelEdit)="cancelEditRoutine()" />
+        (cancelEdit)="cancelEditRoutine()"
+        (createExercise)="createExercise($event)" />
 
       @if (archivedCount() > 0) {
         <button mat-button type="button" class="archived-toggle" (click)="showArchived.set(!showArchived())">

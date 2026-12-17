@@ -1,0 +1,71 @@
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate" />
+} @else if (failed()) {
+  <div class="state">
+    <mat-icon>cloud_off</mat-icon>
+    <p>No se pudo cargar el catálogo.</p>
+    <button mat-stroked-button (click)="load()">Reintentar</button>
+  </div>
+} @else {
+  <div class="toolbar">
+    <button mat-flat-button type="button" (click)="create()"><mat-icon>add</mat-icon> Nuevo ejercicio</button>
+    @if (exercises().length > 0) {
+      <button mat-stroked-button type="button" (click)="classify()">
+        <mat-icon>auto_fix_high</mat-icon> Clasificar cómo se cargan
+      </button>
+    }
+  </div>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
+    <mat-icon matPrefix>search</mat-icon>
+    <input
+      matInput
+      placeholder="Buscar por nombre o grupo"
+      [value]="search()"
+      (input)="search.set($any($event.target).value)" />
+    @if (search()) {
+      <button mat-icon-button matSuffix (click)="search.set('')" aria-label="Limpiar búsqueda">
+        <mat-icon>close</mat-icon>
+      </button>
+    }
+  </mat-form-field>
+
+  @for (item of groups(); track item.group) {
+    <h2 class="group-title">{{ item.group }} <span>{{ item.exercises.length }}</span></h2>
+    <ul class="list">
+      @for (exercise of item.exercises; track exercise.id) {
+        <li [class.busy]="busyId() === exercise.id">
+          <button type="button" class="main" (click)="openProgress(exercise)">
+            <span class="name">{{ exercise.name }}</span>
+            <span class="meta">{{ loadLabel(exercise) }} · {{ muscles(exercise) }}</span>
+            @if (overview().get(exercise.id); as info) {
+              @if (info.routines.length) {
+                <span class="meta">En {{ info.routines.join(', ') }}</span>
+              }
+              @if (info.lastDate) {
+                <span class="mark">{{ mark(info) }} <small>{{ info.lastDate | date: 'd MMM' }}</small></span>
+              }
+            }
+          </button>
+          <button
+            mat-icon-button
+            type="button"
+            [matMenuTriggerFor]="menu"
+            [attr.aria-label]="'Acciones para ' + exercise.name">
+            <mat-icon>more_vert</mat-icon>
+          </button>
+          <mat-menu #menu="matMenu" xPosition="before">
+            <button mat-menu-item (click)="edit(exercise)"><mat-icon>edit</mat-icon><span>Editar</span></button>
+            <button mat-menu-item (click)="remove(exercise)"><mat-icon>delete</mat-icon><span>Eliminar</span></button>
+          </mat-menu>
+        </li>
+      }
+    </ul>
+  } @empty {
+    <div class="state">
+      <mat-icon>fitness_center</mat-icon>
+      <p>{{ search() ? 'Ningún ejercicio coincide con la búsqueda.' : 'El catálogo está vacío.' }}</p>
+      <a mat-button routerLink="/gym/routines">Ir a Rutinas</a>
+    </div>
+  }
+}
