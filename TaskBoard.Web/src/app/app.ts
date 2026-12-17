@@ -10,6 +10,7 @@ import { AuthService } from './core/auth/auth.service';
 import { NativeService } from './core/native/native.service';
 import { NotificationService } from './core/notifications/notification.service';
 import { BrainService } from './features/brain/brain.service';
+import { UpdateService } from './core/update/update.service';
 import { CaptureQueueService } from './features/brain/capture-queue.service';
 import { ActiveSessionService } from './features/gym/services/active-session.service';
 import { TimerWatchService } from './features/time/timer-watch.service';
@@ -38,6 +39,7 @@ export class App {
   private readonly router = inject(Router);
   protected readonly brain = inject(BrainService);
   private readonly sheet = inject(MatBottomSheet);
+  protected readonly updates = inject(UpdateService);
   private readonly document = inject(DOCUMENT);
 
   protected readonly navItems: NavItem[] = [
@@ -78,6 +80,8 @@ export class App {
 
     // Botón atrás, teclado, barra de estado y splash (solo dentro del APK)
     this.native.init();
+
+    this.updates.init();
 
     // Envía las capturas que quedaron sin conexión
     inject(CaptureQueueService);

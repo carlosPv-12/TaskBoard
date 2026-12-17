@@ -181,3 +181,11 @@
 - Versión 1.5 (`versionCode 6`). `assembleRelease` falla si falta la clave; el comando para crearla está en `android/keystore.properties.example`.
 - Probado con una clave desechable fuera del repositorio (firmado y verificado); clave y APK borrados.
 - El APK instalado hasta ahora es de depuración, firmado con otra clave: para pasar al release hay que desinstalarlo una vez.
+
+## 2026-12-17 22:11 · fix/sesion-y-actualizaciones · 3, aviso de versión
+- `GET /api/app/version` público; la versión se anuncia con `App__Release__VersionCode` y `App__Release__VersionName`.
+- En Android, aviso con «Descargar» y «Ahora no», al abrir y al volver a la app. Probado en el navegador simulando el puente nativo.
+- `/descargas/` en nginx desde una carpeta persistente: el APK no entra en git ni en la imagen.
+- `dotnet test` 138/138; `test:mobile` 43 por ancho sin fallos; README con los pasos para publicar.
+
+**Parado antes de desplegar.** Sin subir ni fusionar.

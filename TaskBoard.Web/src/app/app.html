@@ -54,5 +54,12 @@
 }
 
 <main class="content" [class.with-tabbar]="auth.isAuthenticated()" [class.with-fab]="brain.connected()">
+  @if (updates.available(); as update) {
+    <div class="update" role="status">
+      <span>Hay una versión nueva{{ update.versionName ? ' (' + update.versionName + ')' : '' }}</span>
+      <button mat-button type="button" (click)="updates.dismiss()">Ahora no</button>
+      <button mat-flat-button type="button" (click)="updates.download()">Descargar</button>
+    </div>
+  }
   <router-outlet />
 </main>

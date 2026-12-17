@@ -57,6 +57,27 @@ Capturas a 360 px en [capturas/fase-2](capturas/fase-2) (con datos y notas inven
 ## Antes: hito 2.1
 Conector MCP y tokens, horario del día, tareas largas, pestaña de ejercicios y tiempo por tarea, bloque y área. Desplegado y en producción; su guía está en el historial de este archivo y sus decisiones en [ADR 0003](adr/0003-claude-planifica-taskboard-ejecuta.md).
 
+## Después del 2.2: sesión, APK 1.5 y aviso de versión
+
+Rama `fix/sesion-y-actualizaciones`. **Sin desplegar ni subir.**
+
+- La sesión ya no se pierde con dos pestañas ni con una respuesta perdida ([ADR 0004](adr/0004-renovacion-de-sesion.md)). Sesiones y registro en Ajustes → Conexiones.
+- APK de release firmado, versión 1.5 (`versionCode 6`), y aviso «Hay una versión nueva».
+
+### Despliegue
+1. Copia de la base de datos (como arriba, con otro nombre de archivo).
+2. En Coolify, **taskboard-web**: monta la carpeta persistente en `/usr/share/nginx/html/descargas` (README, «Publicar una versión»).
+3. Fusiona, despliega **primero la API** (migración `SessionDevices`, solo añade) y después la web.
+4. **Recarga o cierra las pestañas abiertas** de TaskBoard: una con el código antiguo puede pedirte entrar otra vez.
+5. Crea la clave, compila el release 1.5, desinstala el APK de depuración, instala el nuevo y entra.
+6. Súbelo a `/descargas/` y anúncialo (`App__Release__VersionCode=6`, `App__Release__VersionName=1.5`). Desde la 1.6, los móviles avisarán solos.
+
+Las sesiones antiguas salen como «Sesión anterior» hasta que caducan o se renuevan.
+
+### Sin comprobar
+- El release firmado con **tu** clave e instalado en un móvil, la descarga desde `app.capeva26.com` y el aviso en un Android real (probado simulando el puente nativo).
+- La sesión en producción durante varios días.
+
 ## SQL de las migraciones
 La API las aplica sola al arrancar. **Haz una copia de la base de datos antes de desplegar.**
 

@@ -64,9 +64,40 @@ cd android && ./gradlew assembleDebug
 
 El APK queda en `android/app/build/outputs/apk/debug/`. **No uses `npm run build` para el APK**: esa configuración llama a `/api` relativo y la app no conectaría con el servidor.
 
-Firmado de release: copia `android/keystore.properties.example` a `keystore.properties` (ignorado por git), rellénalo y usa `./gradlew assembleRelease`.
+`assembleDebug` sirve para probar. El que se instala y se publica es el **release firmado**.
+
+### Una sola vez
+
+1. **Clave de firma**: créala y apúntala en `TaskBoard.Web/android/keystore.properties` (ignorado por git); el comando está en `keystore.properties.example`. Guarda copia del `.jks` y la contraseña fuera del ordenador.
+2. **Servidor**: en Coolify, recurso **taskboard-web** → *Persistent Storage*, monta una carpeta del servidor (p. ej. `/data/taskboard/descargas`) en `/usr/share/nginx/html/descargas`, y redespliega la web.
+3. **Móvil**: si tienes instalado el APK de depuración, desinstálalo antes (está firmado con otra clave).
+
+### Publicar una versión
+
+1. En `android/app/build.gradle`, sube `versionCode` (**siempre** mayor que el anterior) y `versionName`. Commit.
+2. Compila:
+   ```powershell
+   cd TaskBoard.Web
+   npm run build:android
+   cd android
+   $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+   .\gradlew assembleRelease
+   ```
+3. Sube el archivo al servidor:
+   ```powershell
+   scp app\build\outputs\apk\release\app-release.apk <usuario>@<servidor>:/data/taskboard/descargas/taskboard.apk
+   ```
+4. Comprueba que se descarga `https://app.capeva26.com/descargas/taskboard.apk`.
+5. **Anúnciala**: en Coolify, **taskboard-api**, pon `App__Release__VersionCode` y `App__Release__VersionName` con los de ese APK y reinicia la API.
+
+Al abrir la app, los móviles con una versión anterior verán «Hay una versión nueva» con el botón Descargar. El orden importa: primero el archivo, después el anuncio.
+
+## Sesión
+
+La sesión se renueva sola y queda ligada a cada instalación ([ADR 0004](docs/adr/0004-renovacion-de-sesion.md)). Los dispositivos abiertos y el registro de seguridad están en Ajustes → Conexiones → Sesiones.
 
 ## Pruebas
 
 - API: `dotnet test TaskBoard.Api.Tests`.
 - Móvil (sin desplazamiento horizontal a 360/390/412 px): con la API en `:5057` y la web en `:4300` (`ng serve --port 4300`), `cd TaskBoard.Web && npm run test:mobile`. Variables: `BASE_URL`, `API_URL`, `TEST_EMAIL`, `TEST_PASSWORD`, `BROWSER_PATH`, `SHOTS_DIR` (guarda capturas a 360 px) y `WIDTHS` (p. ej. `WIDTHS=360`, para ir ancho a ancho). Las pantallas del cerebro necesitan la API apuntando al GitHub simulado.
+- Sesión en el navegador (dos pestañas, respuesta perdida): `node tests/session-refresh.mjs`, con los mismos servidores.

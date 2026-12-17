@@ -152,6 +152,22 @@ $sidebar-width: 248px;
   }
 }
 
+// ── Aviso de versión nueva ──────────────────────────────
+.update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--tb-accent-soft);
+  font: 500 14px / 1.4 var(--tb-font);
+
+  span { flex: 1 1 100%; }
+}
+
 // ── Botón «+ Idea» ──────────────────────────────────────
 .idea {
   position: fixed;
