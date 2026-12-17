@@ -14,12 +14,15 @@ public class GymStatsController : ControllerBase
 {
     private readonly AppDbContext _context;
 
-    public GymStatsController(AppDbContext context)
+    private readonly MadridClock _clock;
+
+    public GymStatsController(AppDbContext context, MadridClock clock)
     {
+        _clock = clock;
         _context = context;
     }
 
-    private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+    private DateOnly Today => _clock.Today;
 
     [HttpGet("overview")]
     public async Task<ActionResult<OverviewStatsDto>> Overview([FromQuery] int weeks = 12) =>

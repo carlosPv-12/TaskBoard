@@ -54,3 +54,19 @@
 - Las áreas se crean la primera vez que se piden, no en la migración.
 
 **Pregunta pendiente:** ninguna.
+
+## 2026-12-17 14:09 · Bloque D: horario del día
+**Hecho**
+- `DayPlan` y `DayBlock` con la migración `DayPlans` (solo tablas nuevas, aplicada en local; SQL en `fase-2-resultado.md`).
+- Pestaña y pantalla inicial «Hoy»: nota, línea de tiempo, bloque actual, resumen por área, crear a mano.
+- MCP `dia_obtener`, `dia_planificar`, `dia_bloque_actualizar`, `dia_bloque_completar`.
+- Gimnasio y hábitos preguntan antes de marcar su bloque (y el bloque, antes de marcar el hábito).
+- Todo el «hoy» de la API y la web usa la hora de Madrid (aprobado).
+- `dotnet test` 93/93 y `test:mobile` 102 comprobaciones.
+
+**Decisiones**
+- Los bloques de un día no pueden solaparse; como mucho 30.
+- Mientras no haya tiempos (bloque E), «empezado» = algún bloque que ya no está pendiente: entonces `dia_planificar` exige `reemplazar=true`.
+- Al borrar una tarea, rutina o hábito, el bloque se conserva sin el enlace.
+
+**Pregunta pendiente:** ninguna.

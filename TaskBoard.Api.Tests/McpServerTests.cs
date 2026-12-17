@@ -229,3 +229,41 @@ public class McpTaskToolTests : IDisposable
         Assert.Equal(8, db.Areas.Count(a => a.UserId == userId));
     }
 }
+
+public class McpDayToolTests : IDisposable
+{
+    private readonly ApiFactory _app = new();
+
+    public void Dispose() => _app.Dispose();
+
+    [Fact]
+    public async Task A_day_can_be_planned_read_back_and_completed()
+    {
+        var (_, token) = await _app.UserWithTokenAsync(ApiScopes.DayRead, ApiScopes.DayWrite);
+        var mcp = new McpClientHelper(_app);
+
+        var planned = await mcp.CallAsync(token, "dia_planificar", new
+        {
+            fecha = "2026-12-17",
+            nota = "Nivel normal",
+            bloques = new[]
+            {
+                new { inicio = "9:00", fin = "11:30", titulo = "PortSwigger", tipo = "estudio", area = "ciberseguridad" },
+                new { inicio = "11:30", fin = "12:00", titulo = "Pausa", tipo = "descanso", area = (string?)null! }
+            }
+        });
+        Assert.False(planned.IsError, planned.Text);
+
+        var read = await mcp.CallAsync(token, "dia_obtener", new { fecha = "2026-12-17" });
+        Assert.Contains("\"minutosPrevistos\":150", read.Text);
+
+        using var scope = _app.Services.CreateScope();
+        var id = scope.ServiceProvider.GetRequiredService<AppDbContext>().DayBlocks.OrderBy(b => b.Start).First().Id;
+        var done = await mcp.CallAsync(token, "dia_bloque_completar", new { id, estado = "hecho" });
+        Assert.False(done.IsError, done.Text);
+
+        var again = await mcp.CallAsync(token, "dia_planificar", new { fecha = "2026-12-17", bloques = Array.Empty<object>() });
+        Assert.True(again.IsError);
+        Assert.Contains("reemplazar", again.Text);
+    }
+}

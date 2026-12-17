@@ -16,8 +16,11 @@ public class WorkoutSessionsController : ControllerBase
 {
     private readonly AppDbContext _context;
 
-    public WorkoutSessionsController(AppDbContext context)
+    private readonly MadridClock _clock;
+
+    public WorkoutSessionsController(AppDbContext context, MadridClock clock)
     {
+        _clock = clock;
         _context = context;
     }
 
@@ -95,7 +98,7 @@ public class WorkoutSessionsController : ControllerBase
             return Conflict(new { error = "Ya tienes un entreno en curso.", activeSessionId = active.Id });
         }
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = _clock.Today;
         var date = dto.Date ?? today;
         if (date < today.AddDays(-1) || date > today.AddDays(1))
         {

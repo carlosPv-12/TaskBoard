@@ -199,6 +199,97 @@ namespace TaskBoard.Api.Migrations
                     b.ToTable("BodyMeasurements");
                 });
 
+            modelBuilder.Entity("TaskBoard.Api.Models.DayBlock", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AreaId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DayPlanId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Details")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<TimeOnly>("End")
+                        .HasColumnType("time");
+
+                    b.Property<int?>("HabitId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PlannedMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("RoutineId")
+                        .HasColumnType("int");
+
+                    b.Property<TimeOnly>("Start")
+                        .HasColumnType("time");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TaskItemId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AreaId");
+
+                    b.HasIndex("DayPlanId");
+
+                    b.HasIndex("HabitId");
+
+                    b.HasIndex("RoutineId");
+
+                    b.HasIndex("TaskItemId");
+
+                    b.ToTable("DayBlocks");
+                });
+
+            modelBuilder.Entity("TaskBoard.Api.Models.DayPlan", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("DayPlans");
+                });
+
             modelBuilder.Entity("TaskBoard.Api.Models.Exercise", b =>
                 {
                     b.Property<int>("Id")
@@ -826,6 +917,44 @@ namespace TaskBoard.Api.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("TaskBoard.Api.Models.DayBlock", b =>
+                {
+                    b.HasOne("TaskBoard.Api.Models.Area", null)
+                        .WithMany()
+                        .HasForeignKey("AreaId");
+
+                    b.HasOne("TaskBoard.Api.Models.DayPlan", "DayPlan")
+                        .WithMany("Blocks")
+                        .HasForeignKey("DayPlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("TaskBoard.Api.Models.Habit", null)
+                        .WithMany()
+                        .HasForeignKey("HabitId");
+
+                    b.HasOne("TaskBoard.Api.Models.Routine", null)
+                        .WithMany()
+                        .HasForeignKey("RoutineId");
+
+                    b.HasOne("TaskBoard.Api.Models.TaskItem", null)
+                        .WithMany()
+                        .HasForeignKey("TaskItemId");
+
+                    b.Navigation("DayPlan");
+                });
+
+            modelBuilder.Entity("TaskBoard.Api.Models.DayPlan", b =>
+                {
+                    b.HasOne("TaskBoard.Api.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("TaskBoard.Api.Models.Exercise", b =>
                 {
                     b.HasOne("TaskBoard.Api.Models.User", null)
@@ -1013,6 +1142,11 @@ namespace TaskBoard.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("SessionExercise");
+                });
+
+            modelBuilder.Entity("TaskBoard.Api.Models.DayPlan", b =>
+                {
+                    b.Navigation("Blocks");
                 });
 
             modelBuilder.Entity("TaskBoard.Api.Models.Habit", b =>

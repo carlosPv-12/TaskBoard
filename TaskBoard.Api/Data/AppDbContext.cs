@@ -11,6 +11,8 @@ public class AppDbContext : DbContext
 
     public DbSet<TaskItem> Tasks { get; set; }
     public DbSet<Area> Areas { get; set; }
+    public DbSet<DayPlan> DayPlans { get; set; }
+    public DbSet<DayBlock> DayBlocks { get; set; }
     public DbSet<User> Users { get; set; }
     public DbSet<TimeEntry> TimeEntries { get; set; }
     public DbSet<Habit> Habits { get; set; }
@@ -28,6 +30,35 @@ public class AppDbContext : DbContext
     public DbSet<BodyMeasurement> BodyMeasurements { get; set; }
     public DbSet<ApiToken> ApiTokens { get; set; }
     public DbSet<ApiAuditLog> ApiAuditLogs { get; set; }
+
+    /// <summary>
+    /// Al borrar una tarea, rutina, hábito o área, sus bloques se quedan sin ese enlace. Se hace aquí
+    /// porque SQL Server no admite un SET NULL en cascada con dos caminos desde Users.
+    /// </summary>
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        await UnlinkBlocksAsync<TaskItem>(t => t.Id, ids => b => ids.Contains(b.TaskItemId), b => b.TaskItemId = null, cancellationToken);
+        await UnlinkBlocksAsync<Routine>(r => r.Id, ids => b => ids.Contains(b.RoutineId), b => b.RoutineId = null, cancellationToken);
+        await UnlinkBlocksAsync<Habit>(h => h.Id, ids => b => ids.Contains(b.HabitId), b => b.HabitId = null, cancellationToken);
+        await UnlinkBlocksAsync<Area>(a => a.Id, ids => b => ids.Contains(b.AreaId), b => b.AreaId = null, cancellationToken);
+        return await base.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task UnlinkBlocksAsync<T>(
+        Func<T, int> id,
+        Func<List<int?>, System.Linq.Expressions.Expression<Func<DayBlock, bool>>> linked,
+        Action<DayBlock> unlink,
+        CancellationToken cancellationToken) where T : class
+    {
+        var deleted = ChangeTracker.Entries<T>()
+            .Where(e => e.State == EntityState.Deleted)
+            .Select(e => (int?)id(e.Entity))
+            .ToList();
+        if (deleted.Count == 0) return;
+
+        foreach (var block in await DayBlocks.Where(linked(deleted)).ToListAsync(cancellationToken))
+            unlink(block);
+    }
 
    protected override void OnModelCreating(ModelBuilder modelBuilder)
 {
@@ -79,6 +110,30 @@ public class AppDbContext : DbContext
             .WithMany()
             .HasForeignKey(t => t.ParentId)
             .OnDelete(DeleteBehavior.ClientCascade);
+    });
+
+    modelBuilder.Entity<DayPlan>(entity =>
+    {
+        entity.Property(p => p.Note).HasMaxLength(4000);
+        entity.HasIndex(p => new { p.UserId, p.Date }).IsUnique();
+        entity.HasOne(p => p.User)
+            .WithMany()
+            .HasForeignKey(p => p.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+    });
+
+    modelBuilder.Entity<DayBlock>(entity =>
+    {
+        entity.Property(b => b.Title).HasMaxLength(200);
+        entity.Property(b => b.Details).HasMaxLength(4000);
+        entity.HasOne(b => b.DayPlan)
+            .WithMany(p => p.Blocks)
+            .HasForeignKey(b => b.DayPlanId)
+            .OnDelete(DeleteBehavior.Cascade);
+        entity.HasOne<TaskItem>().WithMany().HasForeignKey(b => b.TaskItemId).OnDelete(DeleteBehavior.ClientSetNull);
+        entity.HasOne<Routine>().WithMany().HasForeignKey(b => b.RoutineId).OnDelete(DeleteBehavior.ClientSetNull);
+        entity.HasOne<Habit>().WithMany().HasForeignKey(b => b.HabitId).OnDelete(DeleteBehavior.ClientSetNull);
+        entity.HasOne<Area>().WithMany().HasForeignKey(b => b.AreaId).OnDelete(DeleteBehavior.ClientSetNull);
     });
 
     modelBuilder.Entity<ApiToken>(entity =>

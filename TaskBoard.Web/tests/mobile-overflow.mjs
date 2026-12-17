@@ -68,7 +68,18 @@ if (!longTask) {
   await call(token, '/tasks', 'POST', { title: 'Módulo uno', parentId: longTask.id });
 }
 
+// Un horario de hoy con un bloque de cada clase, para ver la línea de tiempo
+const todayMadrid = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date());
+if (!(await call(token, `/day/${todayMadrid}`)).data?.blocks.length) {
+  for (const block of [
+    { start: '09:00', end: '11:30', title: 'Ciberseguridad con un título bastante largo para comprobar', kind: 'Study', areaId: (await call(token, '/areas')).data[0].id, details: 'Módulo 1, vídeo y ejercicios' },
+    { start: '11:30', end: '12:00', title: 'Descanso', kind: 'Break' },
+    { start: '18:00', end: '19:00', title: 'Gimnasio', kind: 'Gym' }
+  ]) await call(token, `/day/${todayMadrid}/blocks`, 'POST', block);
+}
+
 const screens = [
+  ['hoy', `/day/${todayMadrid}`], ['hoy-vacio', '/day/2030-01-01'],
   ['tareas-detalle', `/tasks/${longTask.id}`],
   ['tareas', '/tasks/list'], ['tareas-estadisticas', '/tasks/stats'],
   ['habitos', '/habits/week'], ['habitos-estadisticas', '/habits/stats'],
@@ -86,6 +97,7 @@ const screens = [
 // Diálogos y pantallas que se abren con un clic: [nombre, url, función que abre]
 const text = (re) => (p) => p.getByRole('button', { name: re }).first().click();
 const dialogs = [
+  ['dialogo-bloque', `/day/${todayMadrid}`, p => p.getByRole('button', { name: /añadir bloque/i }).click()],
   ['dialogo-tarea-nueva', '/tasks/list', async p => {
     await p.getByRole('button', { name: /nueva tarea/i }).click();
     await p.getByRole('radio', { name: /curso/i }).click();

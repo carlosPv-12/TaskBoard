@@ -17,8 +17,11 @@ public class BodyController : ControllerBase
 {
     private readonly AppDbContext _context;
 
-    public BodyController(AppDbContext context)
+    private readonly MadridClock _clock;
+
+    public BodyController(AppDbContext context, MadridClock clock)
     {
+        _clock = clock;
         _context = context;
     }
 
@@ -156,10 +159,10 @@ public class BodyController : ControllerBase
         return Ok(BodySummaryBuilder.Build(profile, measurements, Today()));
     }
 
-    private static DateOnly Today() => DateOnly.FromDateTime(DateTime.UtcNow);
+    private DateOnly Today() => _clock.Today;
 
     // El servidor va en UTC: se admite "mañana" para no rechazar el hoy de zonas adelantadas
-    private static bool IsValidDate(DateOnly date) =>
+    private bool IsValidDate(DateOnly date) =>
         date >= new DateOnly(2000, 1, 1) && date <= Today().AddDays(1);
 
     private static void Apply(BodyMeasurement measurement, SaveBodyMeasurementDto dto)

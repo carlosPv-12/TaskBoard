@@ -3,7 +3,7 @@ namespace TaskBoard.Api.Mcp;
 /// <summary>Registro del servidor MCP. Las herramientas nuevas se añaden a ToolTypes.</summary>
 public static class McpSetup
 {
-    public static readonly Type[] ToolTypes = [typeof(GymTools), typeof(HabitTools), typeof(TaskTools)];
+    public static readonly Type[] ToolTypes = [typeof(GymTools), typeof(HabitTools), typeof(TaskTools), typeof(DayTools)];
 
     public static IServiceCollection AddTaskBoardMcp(this IServiceCollection services)
     {

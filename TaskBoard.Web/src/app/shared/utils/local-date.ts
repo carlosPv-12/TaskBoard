@@ -17,8 +17,20 @@ export function parseIsoDate(iso: string): Date {
   return new Date(y, m - 1, d);
 }
 
-export function todayIso(): string {
-  return toIsoDate(new Date());
+/** El usuario vive en hora de Madrid, esté donde esté el dispositivo. */
+const MADRID = 'Europe/Madrid';
+
+/** Hoy en Madrid, "yyyy-MM-dd". */
+export function todayIso(now: Date = new Date()): string {
+  // en-CA da el formato yyyy-MM-dd
+  return new Intl.DateTimeFormat('en-CA', { timeZone: MADRID, year: 'numeric', month: '2-digit', day: '2-digit' })
+    .format(now);
+}
+
+/** Hora actual de Madrid, "HH:mm". */
+export function madridTime(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('es-ES', { timeZone: MADRID, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .format(now);
 }
 
 export function addDays(iso: string, days: number): string {

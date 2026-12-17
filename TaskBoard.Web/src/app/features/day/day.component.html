@@ -1,0 +1,117 @@
+<header class="head">
+  <div>
+    <h1>{{ isToday() ? 'Hoy' : (title() | date: 'EEEE') }}</h1>
+    <p>{{ title() | date: "EEEE d 'de' MMMM" }}</p>
+  </div>
+  <nav aria-label="Cambiar de día">
+    <a mat-icon-button [routerLink]="['/day', previous()]" aria-label="Día anterior">
+      <mat-icon>chevron_left</mat-icon>
+    </a>
+    @if (!isToday()) {
+      <a mat-button [routerLink]="['/day', today()]">Hoy</a>
+    }
+    <a mat-icon-button [routerLink]="['/day', next()]" aria-label="Día siguiente">
+      <mat-icon>chevron_right</mat-icon>
+    </a>
+  </nav>
+</header>
+
+@if (failed()) {
+  <div class="state">
+    <mat-icon>cloud_off</mat-icon>
+    <p>No se pudo cargar el día.</p>
+    <button mat-stroked-button (click)="load()">Reintentar</button>
+  </div>
+} @else if (day(); as day) {
+  @if (day.note) {
+    <div class="note">{{ day.note }}</div>
+  }
+
+  @if (day.blocks.length === 0) {
+    <div class="state">
+      <mat-icon>event_note</mat-icon>
+      <p>Claude aún no ha preparado tu día. Di 'empezar el día' en la app de Claude</p>
+      <button mat-stroked-button type="button" (click)="edit()">Crear a mano</button>
+    </div>
+  } @else {
+    <ol class="timeline">
+      @for (block of day.blocks; track block.id) {
+        <li [class.current]="isCurrent(block)" [class.done]="block.status === 'Done'"
+          [class.skipped]="block.status === 'Skipped'" [style.--block-color]="color(block)">
+          <div class="hours">
+            <strong>{{ block.start.slice(0, 5) }}</strong>
+            <span>{{ block.end.slice(0, 5) }}</span>
+          </div>
+          <article>
+            <div class="top">
+              <div class="text">
+                <span class="title">{{ block.title }}</span>
+                <span class="meta">
+                  <mat-icon>{{ icon(block) }}</mat-icon>
+                  {{ block.plannedMinutes * 60 | duration: 'short' }}
+                  @if (areaName(block); as name) { · {{ name }} }
+                  @if (isCurrent(block)) { · ahora }
+                  @if (block.status === 'InProgress') { · en curso }
+                  @if (block.status === 'Done') { · hecho }
+                  @if (block.status === 'Skipped') { · saltado }
+                </span>
+              </div>
+              <button mat-icon-button type="button" [matMenuTriggerFor]="menu" [disabled]="busy()"
+                [attr.aria-label]="'Acciones para ' + block.title">
+                <mat-icon>more_vert</mat-icon>
+              </button>
+              <mat-menu #menu="matMenu" xPosition="before">
+                @if (block.status !== 'Done') {
+                  <button mat-menu-item (click)="setStatus(block, 'Done')"><mat-icon>check_circle</mat-icon>Hecho</button>
+                }
+                @if (block.status === 'Pending') {
+                  <button mat-menu-item (click)="setStatus(block, 'InProgress')"><mat-icon>play_circle</mat-icon>En curso</button>
+                }
+                @if (block.status !== 'Skipped') {
+                  <button mat-menu-item (click)="setStatus(block, 'Skipped')"><mat-icon>skip_next</mat-icon>Saltar</button>
+                }
+                @if (block.status !== 'Pending') {
+                  <button mat-menu-item (click)="setStatus(block, 'Pending')"><mat-icon>undo</mat-icon>Pendiente</button>
+                }
+                <button mat-menu-item (click)="edit(block)"><mat-icon>edit</mat-icon>Editar</button>
+                <button mat-menu-item (click)="remove(block)"><mat-icon>delete</mat-icon>Eliminar</button>
+              </mat-menu>
+            </div>
+            @if (block.details) {
+              <p class="details">{{ block.details }}</p>
+            }
+            <div class="buttons">
+              @if (block.kind === 'Gym' && isToday() && (block.status === 'Pending' || block.status === 'InProgress')) {
+                <button mat-flat-button type="button" [disabled]="busy()" (click)="startWorkout(block)">
+                  <mat-icon>fitness_center</mat-icon> Empezar
+                </button>
+              }
+              @if (block.taskItemId !== null) {
+                <a mat-stroked-button [routerLink]="['/tasks', block.taskItemId]">Ver tarea</a>
+              }
+            </div>
+          </article>
+        </li>
+      }
+    </ol>
+
+    <button mat-button type="button" class="add" (click)="edit()"><mat-icon>add</mat-icon> Añadir bloque</button>
+
+    @if (summary().length) {
+      <h2>Horas previstas</h2>
+      <ul class="summary">
+        @for (row of summary(); track row.area?.id ?? 0) {
+          <li>
+            <span class="dot" [style.background]="row.area?.color" aria-hidden="true"></span>
+            <span class="name">{{ row.area?.name ?? 'Sin área' }}</span>
+            <span class="value">
+              {{ row.done * 60 | duration: 'short' }} hechas de {{ row.planned * 60 | duration: 'short' }}
+            </span>
+          </li>
+        }
+      </ul>
+    }
+  }
+} @else {
+  <mat-progress-bar mode="indeterminate" />
+}

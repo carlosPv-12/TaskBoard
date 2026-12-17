@@ -13,6 +13,7 @@ import {
   ConfirmDialogData
 } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { todayIso } from '../../../shared/utils/local-date';
+import { DayService } from '../../day/day.service';
 import { TaskCardComponent } from '../task-card/task-card.component';
 import { TaskDialogComponent, TaskDialogData } from '../task-dialog/task-dialog.component';
 import { TaskItemComponent } from '../task-item/task-item.component';
@@ -38,6 +39,7 @@ type Filter = 'all' | 'today' | 'long' | number;
 })
 export class TaskListComponent {
   private readonly taskService = inject(TaskService);
+  private readonly dayService = inject(DayService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
@@ -51,6 +53,8 @@ export class TaskListComponent {
   readonly filter = signal<Filter>('all');
   readonly showDone = signal(false);
   readonly now = signal(Date.now());
+  /** Tareas con bloque en el horario de hoy. */
+  readonly plannedToday = signal<ReadonlySet<number>>(new Set());
 
   // ── Estado derivado ────────────────────────────────────
   private readonly areaById = computed(() => new Map(this.areas().map(a => [a.id, a])));
@@ -67,8 +71,11 @@ export class TaskListComponent {
       .filter(task => {
         if (selected === 'all') return true;
         if (selected === 'long') return task.kind !== 'Simple';
-        // Hoy: lo que vence hoy o está atrasado, y lo que está en marcha
-        if (selected === 'today') return isRunning(task) || (task.dueDate !== null && task.dueDate <= today);
+        // Hoy: lo que vence hoy o está atrasado, lo del horario y lo que está en marcha
+        if (selected === 'today') {
+          const planned = [task, ...task.subtasks].some(t => this.plannedToday().has(t.id));
+          return planned || isRunning(task) || (task.dueDate !== null && task.dueDate <= today);
+        }
         return task.areaId === selected;
       })
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -100,10 +107,15 @@ export class TaskListComponent {
     this.loading.set(true);
     this.loadError.set(null);
 
-    forkJoin({ tasks: this.taskService.getAll(), areas: this.taskService.getAreas() })
+    forkJoin({
+      tasks: this.taskService.getAll(),
+      areas: this.taskService.getAreas(),
+      day: this.dayService.get(todayIso())
+    })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: ({ tasks, areas }) => {
+        next: ({ tasks, areas, day }) => {
+          this.plannedToday.set(new Set(day.blocks.flatMap(b => (b.taskItemId === null ? [] : [b.taskItemId]))));
           this.tasks.set(tasks);
           this.areas.set(areas);
           this.loading.set(false);

@@ -299,3 +299,114 @@ GO
 
 
 ```
+
+### DayPlans (bloque D): solo tablas nuevas
+
+```sql
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217130454_DayPlans'
+)
+BEGIN
+    CREATE TABLE [DayPlans] (
+        [Id] int NOT NULL IDENTITY,
+        [UserId] int NOT NULL,
+        [Date] date NOT NULL,
+        [Note] nvarchar(4000) NULL,
+        [CreatedBy] int NOT NULL,
+        CONSTRAINT [PK_DayPlans] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_DayPlans_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217130454_DayPlans'
+)
+BEGIN
+    CREATE TABLE [DayBlocks] (
+        [Id] int NOT NULL IDENTITY,
+        [DayPlanId] int NOT NULL,
+        [Start] time NOT NULL,
+        [End] time NOT NULL,
+        [Title] nvarchar(200) NOT NULL,
+        [Kind] int NOT NULL,
+        [AreaId] int NULL,
+        [TaskItemId] int NULL,
+        [RoutineId] int NULL,
+        [HabitId] int NULL,
+        [PlannedMinutes] int NOT NULL,
+        [Status] int NOT NULL,
+        [Details] nvarchar(4000) NULL,
+        CONSTRAINT [PK_DayBlocks] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_DayBlocks_Areas_AreaId] FOREIGN KEY ([AreaId]) REFERENCES [Areas] ([Id]),
+        CONSTRAINT [FK_DayBlocks_DayPlans_DayPlanId] FOREIGN KEY ([DayPlanId]) REFERENCES [DayPlans] ([Id]) ON DELETE CASCADE,
+        CONSTRAINT [FK_DayBlocks_Habits_HabitId] FOREIGN KEY ([HabitId]) REFERENCES [Habits] ([Id]),
+        CONSTRAINT [FK_DayBlocks_Routines_RoutineId] FOREIGN KEY ([RoutineId]) REFERENCES [Routines] ([Id]),
+        CONSTRAINT [FK_DayBlocks_Tasks_TaskItemId] FOREIGN KEY ([TaskItemId]) REFERENCES [Tasks] ([Id])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217130454_DayPlans'
+)
+BEGIN
+    CREATE INDEX [IX_DayBlocks_AreaId] ON [DayBlocks] ([AreaId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217130454_DayPlans'
+)
+BEGIN
+    CREATE INDEX [IX_DayBlocks_DayPlanId] ON [DayBlocks] ([DayPlanId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217130454_DayPlans'
+)
+BEGIN
+    CREATE INDEX [IX_DayBlocks_HabitId] ON [DayBlocks] ([HabitId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217130454_DayPlans'
+)
+BEGIN
+    CREATE INDEX [IX_DayBlocks_RoutineId] ON [DayBlocks] ([RoutineId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217130454_DayPlans'
+)
+BEGIN
+    CREATE INDEX [IX_DayBlocks_TaskItemId] ON [DayBlocks] ([TaskItemId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217130454_DayPlans'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_DayPlans_UserId_Date] ON [DayPlans] ([UserId], [Date]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217130454_DayPlans'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261217130454_DayPlans', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+
+```

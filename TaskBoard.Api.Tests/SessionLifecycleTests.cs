@@ -9,7 +9,7 @@ namespace TaskBoard.Api.Tests;
 public class SessionLifecycleTests
 {
     private static WorkoutSessionsController Api(TestDb db, int user = TestDb.Me) =>
-        db.Controller(c => new WorkoutSessionsController(c), user);
+        db.Controller(c => new WorkoutSessionsController(c, TestDb.Clock), user);
 
     private static async Task<int> StartAsync(TestDb db, int user = TestDb.Me, params int[] routines)
     {

@@ -24,6 +24,8 @@ import { DurationPipe } from '../../../shared/pipes/duration.pipe';
 import { FinishDialogComponent } from '../finish-dialog/finish-dialog.component';
 import { RestControlsComponent } from '../rest-controls/rest-controls.component';
 import { ActiveSessionService } from '../services/active-session.service';
+import { todayIso } from '../../../shared/utils/local-date';
+import { DayPromptsService } from '../../day/day-prompts.service';
 import { RestTimerService } from '../services/rest-timer.service';
 import { FinishSessionRequest } from '../models/workout-session.models';
 import { NewSetEvent, SessionExerciseCardComponent } from '../session-exercise-card/session-exercise-card.component';
@@ -64,6 +66,7 @@ export class SessionDetailComponent {
   private readonly snackBar = inject(MatSnackBar);
   private readonly fb = inject(FormBuilder);
   protected readonly active = inject(ActiveSessionService);
+  private readonly dayPrompts = inject(DayPromptsService);
   protected readonly rest = inject(RestTimerService);
 
   /** Llega desde la URL (/gym/sessions/:id) gracias a withComponentInputBinding(). */
@@ -199,6 +202,7 @@ export class SessionDetailComponent {
           this.rest.stop();
           this.active.set(null);
           void this.router.navigate(['/gym/sessions', session.id, 'summary']);
+          if (session.date === todayIso()) this.dayPrompts.afterWorkout(session.routines.map(r => r.id));
         },
         error: (error: HttpErrorResponse) => this.notify(this.apiError(error, 'No se pudo terminar el entreno.'))
       });

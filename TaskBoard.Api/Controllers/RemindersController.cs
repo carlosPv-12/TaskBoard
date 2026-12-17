@@ -15,8 +15,11 @@ public class RemindersController : ControllerBase
 {
     private readonly AppDbContext _context;
 
-    public RemindersController(AppDbContext context)
+    private readonly MadridClock _clock;
+
+    public RemindersController(AppDbContext context, MadridClock clock)
     {
+        _clock = clock;
         _context = context;
     }
 
@@ -26,7 +29,7 @@ public class RemindersController : ControllerBase
     public async Task<ActionResult<RemindersDto>> Get([FromQuery] DateOnly? date)
     {
         var userId = User.GetUserId();
-        var today = date ?? DateOnly.FromDateTime(DateTime.Now);
+        var today = date ?? _clock.Today;
         var weekStart = HabitProgress.StartOfWeek(today);
         var weekEnd = weekStart.AddDays(6);
 
