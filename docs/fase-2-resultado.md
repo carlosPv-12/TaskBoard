@@ -732,3 +732,69 @@ END;
 COMMIT;
 GO
 ```
+
+### SessionDevices (fix de sesión): solo columnas y una tabla nuevas
+
+```sql
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217205555_SessionDevices'
+)
+BEGIN
+    ALTER TABLE [RefreshTokens] ADD [ClosedAt] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217205555_SessionDevices'
+)
+BEGIN
+    ALTER TABLE [RefreshTokens] ADD [DeviceId] nvarchar(64) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217205555_SessionDevices'
+)
+BEGIN
+    ALTER TABLE [RefreshTokens] ADD [DeviceName] nvarchar(60) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217205555_SessionDevices'
+)
+BEGIN
+    CREATE TABLE [SecurityEvents] (
+        [Id] int NOT NULL IDENTITY,
+        [UserId] int NOT NULL,
+        [At] datetime2 NOT NULL,
+        [Type] nvarchar(20) NOT NULL,
+        [Device] nvarchar(16) NULL,
+        [Ip] nvarchar(45) NULL,
+        CONSTRAINT [PK_SecurityEvents] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_SecurityEvents_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217205555_SessionDevices'
+)
+BEGIN
+    CREATE INDEX [IX_SecurityEvents_UserId_At] ON [SecurityEvents] ([UserId], [At]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217205555_SessionDevices'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261217205555_SessionDevices', N'10.0.12');
+END;
+
+COMMIT;
+GO
+```

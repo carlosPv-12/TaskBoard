@@ -13,13 +13,14 @@ import {
 } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { ApiToken, AuditEntry, ConnectionService, MCP_URL, SCOPES } from './connection.service';
 import { CreateTokenDialogComponent } from './create-token-dialog.component';
+import { SessionsComponent } from './sessions.component';
 
 const DAY_MS = 86_400_000;
 
-/** Ajustes → Conexiones: los tokens que dejan a Claude usar TaskBoard. */
+/** Ajustes → Conexiones: los tokens que dejan a Claude usar TaskBoard y las sesiones abiertas. */
 @Component({
   selector: 'app-connections',
-  imports: [DatePipe, RouterLink, MatButtonModule, MatIconModule, MatProgressBarModule],
+  imports: [DatePipe, RouterLink, MatButtonModule, MatIconModule, MatProgressBarModule, SessionsComponent],
   templateUrl: './connections.component.html',
   styleUrls: ['../settings-shared.scss', './connections.component.scss']
 })

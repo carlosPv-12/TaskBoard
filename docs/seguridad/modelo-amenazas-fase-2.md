@@ -43,6 +43,15 @@ Las notas personales del cerebro, el token de GitHub, los datos personales (incl
 | **I** | Capturas pendientes guardadas en el móvil | Cola por cuenta en el almacenamiento de la app, hasta que se envían | Siguen ahí tras cerrar sesión, legibles para quien acceda al dispositivo desbloqueado con herramientas de desarrollo |
 | **R** | No saber quién creó una captura | El archivo lleva su origen (app o conector) y queda el commit; las llamadas con token se registran sin contenido | El mensaje del commit incluye las primeras 50 letras |
 
+## Sesión de la app (ADR 0004)
+
+| STRIDE | Amenaza | Lo que hay | Riesgo que queda |
+| --- | --- | --- | --- |
+| **S** | Usar un refresh token robado | Rotación; ligado al `deviceId`; reutilizar uno viejo cierra todas las sesiones; lista de dispositivos y cierre uno a uno | Con token **y** `deviceId` (acceso al dispositivo o XSS) se puede usar |
+| **S** | Aprovechar la recuperación de respuesta perdida | Solo mismo `deviceId`, sustituto sin usar y menos de 7 días; queda registrado con fecha e IP | El ladrón con ambos datos entra hasta que la app vuelve a renovar |
+| **D** | Un dispositivo antiguo o cerrado echa a los demás | Las sesiones cerradas a propósito no disparan la detección | Un token viejo sin cerrar presentado fuera de las condiciones sigue cerrando todo, a propósito |
+| **R** | No enterarse de un robo | Registro de recuperaciones, reutilizaciones e intentos desde otro dispositivo (90 días) | No avisa: hay que mirarlo |
+
 ## Qué hacer si se sospecha de un token
 Ajustes → Conexiones → Revocar (o cambiar la contraseña, que revoca todos), revisar el uso de los últimos 7 días y, si se han alterado datos, restaurar la copia de la base de datos.
 

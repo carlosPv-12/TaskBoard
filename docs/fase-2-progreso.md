@@ -158,3 +158,21 @@
 ## 2026-12-17 20:10 · Hito 2.2 aprobado
 - Visto bueno de Carlos. Se fusiona en `main`.
 - **Siguiente mejora (aprobada, sin programar):** «semana de descarga» en el widget Plan 2027. Las fechas están en el cerebro, en `10-Plan-2027/Semanas-de-descarga.md`, en el frontmatter (lista `descargas`, cada una con inicio y fin). Resuelve la pregunta pendiente de los bloques G y H.
+
+## 2026-12-17 21:45 · fix/sesion-y-actualizaciones · 1, sesión (diagnóstico, sin arreglar)
+- No son renovaciones en paralelo: con varias peticiones rechazadas a la vez sale una sola (ya estaba resuelto).
+- Reproducido: (a) una segunda pestaña renueva con el refresh token viejo que guarda en memoria; (b) la respuesta de una renovación se pierde y la app reintenta con el viejo. En ambos, pasados 30 s, el servidor lo toma por robo y cierra la sesión en todos los dispositivos.
+- Correcto: la casilla guarda en `localStorage`; ni los tokens personales ni el límite de peticiones afectan a la renovación.
+
+**Pregunta pendiente:** si el servidor debe perdonar la respuesta perdida (reutilizar un token cuyo sustituto nunca se ha usado).
+
+## 2026-12-17 22:04 · fix/sesion-y-actualizaciones · 1, sesión (arreglada)
+**Decisión de Carlos:** A y B, ligando la sesión a un `deviceId` y perdonando solo mismo dispositivo, sustituto sin usar y menos de 7 días.
+
+**Hecho:** servidor y web según [ADR 0004](adr/0004-renovacion-de-sesion.md), Ajustes → Conexiones → Sesiones, migración `SessionDevices` (solo añade). `dotnet test` 134/134; `test:mobile` 43 por ancho sin fallos; `tests/session-refresh.mjs` en el navegador, todo correcto.
+
+**Decisiones técnicas**
+- El `deviceId` va en la cabecera `X-Device-Id`.
+- Un token vigente desde otra instalación se rechaza sin gastarlo.
+- Arreglado de paso: tras cambiar la contraseña, un dispositivo antiguo cerraba también la sesión nueva.
+- El margen de 30 s ya no cubre a otro dispositivo ni a un sustituto anulado.

@@ -19,6 +19,7 @@ public class AuditCleanupService(IServiceScopeFactory scopes, ILogger<AuditClean
                 var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                 var limit = DateTime.UtcNow.AddDays(-RetentionDays);
                 await context.ApiAuditLogs.Where(a => a.At < limit).ExecuteDeleteAsync(stoppingToken);
+                await context.SecurityEvents.Where(e => e.At < limit).ExecuteDeleteAsync(stoppingToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

@@ -22,6 +22,9 @@ public class AuthController : ControllerBase
     /// </summary>
     private static readonly TimeSpan ReuseGrace = TimeSpan.FromSeconds(30);
 
+    /// <summary>Plazo para recuperar una renovación cuya respuesta no llegó, desde el mismo dispositivo.</summary>
+    public static readonly TimeSpan LostResponseWindow = TimeSpan.FromDays(7);
+
     /// <summary>Validez del enlace de "he olvidado mi contraseña".</summary>
     private static readonly TimeSpan ResetTokenLifetime = TimeSpan.FromHours(1);
 
@@ -111,15 +114,36 @@ public class AuthController : ControllerBase
 
         var now = DateTime.UtcNow;
 
-        // Token ya usado: si no es una carrera legítima (margen de gracia), alguien lo copió.
-        // Por seguridad se cierran TODAS las sesiones de ese usuario.
+        // Cerrada a propósito por la persona: no hay nada que detectar
+        if (stored.ClosedAt is not null)
+        {
+            return InvalidSession();
+        }
+
+        var device = SessionInfo.DeviceId(Request);
+
+        // Token ya usado: o se perdió la respuesta, o son dos pestañas, o alguien lo copió
         if (stored.RevokedAt is { } revokedAt)
         {
-            if (now - revokedAt > ReuseGrace)
+            var sameDevice = stored.DeviceId is null || stored.DeviceId == device;
+
+            if (await LostReplacementAsync(stored, device, now) is { } orphan)
             {
+                orphan.RevokedAt = now;
+                LogSecurity(stored.UserId, SecurityEventTypes.Recovered, device, now);
+                // RevokedAt del token viejo no se toca: el plazo cuenta desde su primera rotación
+                return Ok(await IssueTokensAsync(stored.User, replacing: stored));
+            }
+
+            // El margen es solo para quien llega justo después de una rotación desde el mismo sitio
+            if (!sameDevice || stored.ReplacedByTokenHash is null || now - revokedAt > ReuseGrace)
+            {
+                // Por seguridad se cierran TODAS las sesiones de ese usuario
                 await _context.RefreshTokens
                     .Where(r => r.UserId == stored.UserId && r.RevokedAt == null)
                     .ExecuteUpdateAsync(s => s.SetProperty(r => r.RevokedAt, now));
+                LogSecurity(stored.UserId, SecurityEventTypes.Reuse, device, now);
+                await _context.SaveChangesAsync();
             }
 
             return InvalidSession();
@@ -130,8 +154,46 @@ public class AuthController : ControllerBase
             return InvalidSession();
         }
 
+        // El token está ligado a su instalación: desde otra no vale (y el de la buena sigue sirviendo)
+        if (stored.DeviceId is not null && stored.DeviceId != device)
+        {
+            LogSecurity(stored.UserId, SecurityEventTypes.OtherDevice, device, now);
+            await _context.SaveChangesAsync();
+            return InvalidSession();
+        }
+
         return Ok(await IssueTokensAsync(stored.User, replacing: stored));
     }
+
+    /// <summary>
+    /// El sustituto de un token ya rotado, si puede darse por perdido por el camino: lo pide la misma
+    /// instalación para la que se emitió, nadie lo ha usado y no han pasado más de 7 días.
+    /// </summary>
+    private async Task<RefreshToken?> LostReplacementAsync(RefreshToken stored, string? device, DateTime now)
+    {
+        if (device is null || stored.ReplacedByTokenHash is null || stored.ExpiresAt <= now
+            || now - stored.RevokedAt >= LostResponseWindow)
+        {
+            return null;
+        }
+
+        var replacement = await _context.RefreshTokens
+            .FirstOrDefaultAsync(r => r.TokenHash == stored.ReplacedByTokenHash && r.UserId == stored.UserId);
+
+        return replacement is { RevokedAt: null, ClosedAt: null } && replacement.DeviceId == device
+            ? replacement
+            : null;
+    }
+
+    private void LogSecurity(int userId, string type, string? device, DateTime now) =>
+        _context.SecurityEvents.Add(new SecurityEvent
+        {
+            UserId = userId,
+            At = now,
+            Type = type,
+            Device = SessionInfo.Short(device),
+            Ip = HttpContext.Connection.RemoteIpAddress?.ToString()
+        });
 
     // POST /api/Auth/logout
     // Revoca el refresh token. Es idempotente: si ya no existe o está revocado, también devuelve 204.
@@ -140,13 +202,11 @@ public class AuthController : ControllerBase
     {
         var hash = TokenService.HashToken(dto.RefreshToken);
 
-        var stored = await _context.RefreshTokens
-            .FirstOrDefaultAsync(r => r.TokenHash == hash && r.RevokedAt == null);
+        var stored = await _context.RefreshTokens.FirstOrDefaultAsync(r => r.TokenHash == hash);
 
         if (stored is not null)
         {
-            stored.RevokedAt = DateTime.UtcNow;
-            await _context.SaveChangesAsync();
+            await SessionInfo.CloseAsync(_context, stored, DateTime.UtcNow);
         }
 
         return NoContent();
@@ -237,14 +297,7 @@ public class AuthController : ControllerBase
         stored.UsedAt = now;
 
         // Si alguien más tenía acceso a la cuenta (por eso se cambia la contraseña), deja de tenerlo.
-        var sessions = await _context.RefreshTokens
-            .Where(r => r.UserId == stored.UserId && r.RevokedAt == null)
-            .ToListAsync();
-
-        foreach (var session in sessions)
-        {
-            session.RevokedAt = now;
-        }
+        await SessionInfo.CloseAllAsync(_context, stored.UserId, now);
 
         await ApiTokenService.RevokeAllAsync(_context, stored.UserId, now);
 
@@ -284,14 +337,7 @@ public class AuthController : ControllerBase
         user.PasswordHash = _passwordHasher.HashPassword(user, dto.NewPassword);
 
         var now = DateTime.UtcNow;
-        var sessions = await _context.RefreshTokens
-            .Where(r => r.UserId == user.Id && r.RevokedAt == null)
-            .ToListAsync();
-
-        foreach (var session in sessions)
-        {
-            session.RevokedAt = now;
-        }
+        await SessionInfo.CloseAllAsync(_context, user.Id, now);
 
         await ApiTokenService.RevokeAllAsync(_context, user.Id, now);
 
@@ -313,12 +359,14 @@ public class AuthController : ControllerBase
             UserId = user.Id,
             TokenHash = refreshHash,
             CreatedAt = now,
-            ExpiresAt = now.Add(_tokenService.RefreshLifetime)
+            ExpiresAt = now.Add(_tokenService.RefreshLifetime),
+            DeviceId = SessionInfo.DeviceId(Request) ?? replacing?.DeviceId,
+            DeviceName = SessionInfo.DeviceName(Request)
         });
 
         if (replacing is not null)
         {
-            replacing.RevokedAt = now;
+            replacing.RevokedAt ??= now;
             replacing.ReplacedByTokenHash = refreshHash;
         }
 
