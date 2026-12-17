@@ -154,3 +154,7 @@
 **Parado antes de desplegar.** Sin subir ni fusionar la rama.
 
 **Pregunta pendiente:** la «semana de descarga» del widget Plan 2027 (ver bloque G).
+
+## 2026-12-17 20:10 · Hito 2.2 aprobado
+- Visto bueno de Carlos. Se fusiona en `main`.
+- **Siguiente mejora (aprobada, sin programar):** «semana de descarga» en el widget Plan 2027. Las fechas están en el cerebro, en `10-Plan-2027/Semanas-de-descarga.md`, en el frontmatter (lista `descargas`, cada una con inicio y fin). Resuelve la pregunta pendiente de los bloques G y H.
