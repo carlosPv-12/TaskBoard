@@ -57,25 +57,32 @@ Capturas a 360 px en [capturas/fase-2](capturas/fase-2) (con datos y notas inven
 ## Antes: hito 2.1
 Conector MCP y tokens, horario del día, tareas largas, pestaña de ejercicios y tiempo por tarea, bloque y área. Desplegado y en producción; su guía está en el historial de este archivo y sus decisiones en [ADR 0003](adr/0003-claude-planifica-taskboard-ejecuta.md).
 
-## Después del 2.2: sesión, APK 1.5 y aviso de versión
+## Después del 2.2: sesión, APK 1.5 y publicación
 
 Rama `fix/sesion-y-actualizaciones`. **Sin desplegar ni subir.**
 
 - La sesión ya no se pierde con dos pestañas ni con una respuesta perdida ([ADR 0004](adr/0004-renovacion-de-sesion.md)). Sesiones y registro en Ajustes → Conexiones.
 - APK de release firmado, versión 1.5 (`versionCode 6`), y aviso «Hay una versión nueva».
+- Publicación con un comando: `scripts/publicar-apk.ps1` → `POST /api/app/releases` (tu cuenta, con sesión o token `app:publish`). El APK se guarda y se descarga desde la API.
 
 ### Despliegue
 1. Copia de la base de datos (como arriba, con otro nombre de archivo).
-2. En Coolify, **taskboard-web**: monta la carpeta persistente en `/usr/share/nginx/html/descargas` (README, «Publicar una versión»).
+2. En Coolify, **taskboard-api** → *Persistent Storage* → **Volume Mount** con destino **`/app/releases`**. No hacen falta variables nuevas.
 3. Fusiona, despliega **primero la API** (migración `SessionDevices`, solo añade) y después la web.
 4. **Recarga o cierra las pestañas abiertas** de TaskBoard: una con el código antiguo puede pedirte entrar otra vez.
-5. Crea la clave, compila el release 1.5, desinstala el APK de depuración, instala el nuevo y entra.
-6. Súbelo a `/descargas/` y anúncialo (`App__Release__VersionCode=6`, `App__Release__VersionName=1.5`). Desde la 1.6, los móviles avisarán solos.
+5. Crea el token «Publicar la app», guárdalo en `TASKBOARD_PUBLISH_TOKEN` y ejecuta `.\scripts\publicar-apk.ps1` (README, «Publicar una versión»).
+6. En el móvil, desinstala el APK de depuración, instala el que se descarga de `https://taskboard.capeva26.com/api/app/download/taskboard.apk` y entra. Desde la 1.6, avisará solo.
 
 Las sesiones antiguas salen como «Sesión anterior» hasta que caducan o se renuevan.
 
+### Comprobado
+- `dotnet test`: 144 pruebas. `test:mobile`: 43 por ancho sin desplazamiento horizontal.
+- El script contra la API local, firmando con tu clave: compila, publica, la descarga es idéntica al archivo, una segunda publicación se niega y el APK de depuración se rechaza.
+- La imagen de la API (sin root) escribe en un volumen nuevo montado en `/app/releases`.
+
 ### Sin comprobar
-- El release firmado con **tu** clave e instalado en un móvil, la descarga desde `app.capeva26.com` y el aviso en un Android real (probado simulando el puente nativo).
+- La subida y la descarga en producción (a través del proxy de Coolify) y el volumen allí.
+- El release instalado en un móvil y el aviso en un Android real (probado simulando el puente nativo).
 - La sesión en producción durante varios días.
 
 ## SQL de las migraciones

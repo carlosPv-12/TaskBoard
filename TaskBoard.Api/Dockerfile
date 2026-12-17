@@ -20,6 +20,9 @@ EXPOSE 8080
 
 COPY --from=build /app/publish .
 
+# Carpeta del APK publicado (volumen persistente). Se crea ya con su dueño: un volumen nuevo lo hereda
+RUN mkdir -p /app/releases && chown $APP_UID /app/releases
+
 # La imagen aspnet trae un usuario sin privilegios: no se ejecuta como root
 USER $APP_UID
 

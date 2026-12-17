@@ -14,10 +14,12 @@ public static class ApiScopes
     public const string DayRead = "day:read";
     public const string DayWrite = "day:write";
     public const string TimeWrite = "time:write";
+    /// <summary>Publicar el APK (REST, no hay herramienta MCP).</summary>
+    public const string AppPublish = "app:publish";
 
     public static readonly IReadOnlyList<string> All =
     [
         BrainRead, BrainWrite, GymRead, GymWrite, HabitsRead, HabitsWrite,
-        TasksRead, TasksWrite, DayRead, DayWrite, TimeWrite
+        TasksRead, TasksWrite, DayRead, DayWrite, TimeWrite, AppPublish
     ];
 }

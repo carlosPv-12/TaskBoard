@@ -189,3 +189,16 @@
 - `dotnet test` 138/138; `test:mobile` 43 por ancho sin fallos; README con los pasos para publicar.
 
 **Parado antes de desplegar.** Sin subir ni fusionar.
+
+## 2026-12-17 23:40 · fix/sesion-y-actualizaciones · publicar el APK con un comando
+**Petición de Carlos:** sin `scp`; `POST /api/app/releases`, script y descarga desde la API.
+
+**Hecho:** endpoint, descarga, scope `app:publish`, `scripts/publicar-apk.ps1`; fuera la carpeta `/descargas/` de nginx y las variables `App__Release__*`. Volumen: `/app/releases` en taskboard-api. `dotnet test` 144/144; `test:mobile` 43 por ancho; script probado de punta a punta contra la API local firmando con la clave de Carlos (sin leer `keystore.properties`).
+
+**Decisiones técnicas**
+- «Mi cuenta» es `App:OwnerEmail` o `Brain:OwnerEmail`.
+- El cuerpo de la petición es el APK (PowerShell 5.1 no sube formularios con facilidad).
+- La publicación vive en `release.json` junto al APK: sin migración.
+- Se rechazan APK sin firma, de depuración o de otro paquete.
+
+**Parado antes de desplegar.** Sin subir ni fusionar.

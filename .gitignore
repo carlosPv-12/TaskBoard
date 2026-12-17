@@ -481,4 +481,4 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 # APK publicado en local
-/descargas/
+/TaskBoard.Api/releases/

@@ -10,7 +10,10 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ConnectionService, CreatedApiToken, SCOPES } from './connection.service';
 
-type Template = 'claude' | 'read' | 'custom';
+type Template = 'claude' | 'read' | 'publish' | 'custom';
+
+/** Publicar el APK no es cosa de Claude: ese permiso solo se da a propósito. */
+const CLAUDE_SCOPES = SCOPES.map(s => s.value).filter(v => v !== 'app:publish');
 
 /** Crear un token. Al terminar enseña el token, que no se puede volver a ver. */
 @Component({
@@ -48,6 +51,7 @@ type Template = 'claude' | 'read' | 'custom';
           <mat-select [ngModel]="template()" (ngModelChange)="setTemplate($event)">
             <mat-option value="claude">Conector de Claude (todo)</mat-option>
             <mat-option value="read">Solo lectura</mat-option>
+            <mat-option value="publish">Publicar la app</mat-option>
             <mat-option value="custom">Personalizado</mat-option>
           </mat-select>
         </mat-form-field>
@@ -112,7 +116,7 @@ export class CreateTokenDialogComponent {
 
   protected readonly scopes = SCOPES;
   protected readonly template = signal<Template>('claude');
-  protected readonly selected = signal<ReadonlySet<string>>(new Set(SCOPES.map(s => s.value)));
+  protected readonly selected = signal<ReadonlySet<string>>(new Set(CLAUDE_SCOPES));
   protected readonly created = signal<CreatedApiToken | null>(null);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -126,7 +130,10 @@ export class CreateTokenDialogComponent {
   protected setTemplate(template: Template): void {
     this.template.set(template);
     if (template !== 'custom') {
-      const values = SCOPES.map(s => s.value).filter(v => template === 'claude' || v.endsWith(':read'));
+      const values =
+        template === 'publish'
+          ? ['app:publish']
+          : CLAUDE_SCOPES.filter(v => template === 'claude' || v.endsWith(':read'));
       this.selected.set(new Set(values));
     }
   }

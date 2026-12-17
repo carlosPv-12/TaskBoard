@@ -52,6 +52,17 @@ Las notas personales del cerebro, el token de GitHub, los datos personales (incl
 | **D** | Un dispositivo antiguo o cerrado echa a los demás | Las sesiones cerradas a propósito no disparan la detección | Un token viejo sin cerrar presentado fuera de las condiciones sigue cerrando todo, a propósito |
 | **R** | No enterarse de un robo | Registro de recuperaciones, reutilizaciones e intentos desde otro dispositivo (90 días) | No avisa: hay que mirarlo |
 
+## Publicación del APK
+
+| | Amenaza | Qué se hace | Riesgo que queda |
+| --- | --- | --- | --- |
+| **S/E** | Otra cuenta u otro token publican un APK | Solo la cuenta de `App:OwnerEmail` (o `Brain:OwnerEmail`); un token necesita `app:publish`, que no va en las plantillas de Claude | Quien controle tu cuenta puede publicar |
+| **T** | **Con el token robado se publica un APK malicioso** | Android no actualiza la app con otra firma; la clave no está en el servidor. Publicaciones con token en el registro de uso | **Alto para una instalación nueva** desde el enlace: el servidor no comprueba quién firmó. Ante la duda, revocar el token |
+| **T** | Publicar por error un APK equivocado | Se exige paquete, firma, que no sea de depuración y `versionCode` mayor | No se valida la firma criptográficamente, solo que la haya |
+| **D** | Un `versionCode` enorme bloquea las siguientes | Solo tu cuenta publica | Se deshace borrando `release.json` por SSH |
+| **D** | Archivos gigantes o manipulados | Máximo 100 MB, 10 por minuto e IP, manifiesto limitado a 1 MB, se guardan las 3 últimas | — |
+| **I** | El token queda en el ordenador que publica | Variable de entorno, solo por https, permiso único y caducidad | Sin cifrar en el perfil de Windows |
+
 ## Qué hacer si se sospecha de un token
 Ajustes → Conexiones → Revocar (o cambiar la contraseña, que revoca todos), revisar el uso de los últimos 7 días y, si se han alterado datos, restaurar la copia de la base de datos.
 

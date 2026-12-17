@@ -69,6 +69,7 @@ builder.Services.AddScoped<DayService>();
 builder.Services.AddScoped<TimeService>();
 builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<HomeWidgetService>();
+builder.Services.AddSingleton<ReleaseStore>();
 
 // Cerebro: caché de las notas de GitHub. Sin token o sin dueño, queda desconectado
 builder.Services.Configure<BrainOptions>(builder.Configuration.GetSection("Brain"));
@@ -134,7 +135,7 @@ builder.Services.AddAuthentication(options =>
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
     };
 })
-// Tokens personales: no es el esquema por defecto, solo lo pide /mcp
+// Tokens personales: no es el esquema por defecto, solo lo piden /mcp y POST /api/app/releases
 .AddScheme<AuthenticationSchemeOptions, ApiTokenAuthenticationHandler>(ApiTokenAuthenticationHandler.SchemeName, null);
 
 builder.Services.AddAuthorization();
@@ -169,6 +170,16 @@ builder.Services.AddRateLimiter(o =>
         _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = 30,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
+
+    // Publicar el APK: pocas veces y archivos grandes
+    o.AddPolicy("publish", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 10,
             Window = TimeSpan.FromMinutes(1),
             QueueLimit = 0
         }));

@@ -69,28 +69,28 @@ El APK queda en `android/app/build/outputs/apk/debug/`. **No uses `npm run build
 ### Una sola vez
 
 1. **Clave de firma**: créala y apúntala en `TaskBoard.Web/android/keystore.properties` (ignorado por git); el comando está en `keystore.properties.example`. Guarda copia del `.jks` y la contraseña fuera del ordenador.
-2. **Servidor**: en Coolify, recurso **taskboard-web** → *Persistent Storage*, monta una carpeta del servidor (p. ej. `/data/taskboard/descargas`) en `/usr/share/nginx/html/descargas`, y redespliega la web.
-3. **Móvil**: si tienes instalado el APK de depuración, desinstálalo antes (está firmado con otra clave).
+2. **Volumen**: en Coolify, recurso **taskboard-api** → *Persistent Storage* → *Volume Mount*, con destino `/app/releases`, y redespliega. Sin él, cada despliegue borra el APK publicado. (Si usas una carpeta del servidor en vez de un volumen: `chown 1654` sobre ella.)
+3. **Cuenta que publica**: la de `Brain__OwnerEmail`. Para usar otra, `App__OwnerEmail`.
+4. **Token**: Ajustes → Conexiones → Crear token → permisos «Publicar la app». Guárdalo en tu usuario de Windows, sin que quede en el historial de la terminal, y abre una terminal nueva:
+   ```powershell
+   [Environment]::SetEnvironmentVariable('TASKBOARD_PUBLISH_TOKEN', (Read-Host 'Pega el token'), 'User')
+   ```
+   Queda sin cifrar en tu perfil de Windows; si se filtra, revócalo en Conexiones. Caduca (máximo un año).
+5. **Móvil**: si tienes instalado el APK de depuración, desinstálalo antes (está firmado con otra clave).
 
 ### Publicar una versión
 
 1. En `android/app/build.gradle`, sube `versionCode` (**siempre** mayor que el anterior) y `versionName`. Commit.
-2. Compila:
+2. Desde la raíz del repositorio:
    ```powershell
-   cd TaskBoard.Web
-   npm run build:android
-   cd android
-   $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
-   .\gradlew assembleRelease
+   .\scripts\publicar-apk.ps1
    ```
-3. Sube el archivo al servidor:
-   ```powershell
-   scp app\build\outputs\apk\release\app-release.apk <usuario>@<servidor>:/data/taskboard/descargas/taskboard.apk
-   ```
-4. Comprueba que se descarga `https://app.capeva26.com/descargas/taskboard.apk`.
-5. **Anúnciala**: en Coolify, **taskboard-api**, pon `App__Release__VersionCode` y `App__Release__VersionName` con los de ese APK y reinicia la API.
 
-Al abrir la app, los móviles con una versión anterior verán «Hay una versión nueva» con el botón Descargar. El orden importa: primero el archivo, después el anuncio.
+Compila el release, lo sube a `POST /api/app/releases` y queda anunciado. Funciona desde cualquier red, en el ordenador que tenga la clave y el SDK de Android. La API rechaza lo que no sea un APK de release firmado de `com.capeva26.taskboard`, o con un `versionCode` que no sea mayor.
+
+Descarga: `https://taskboard.capeva26.com/api/app/download/taskboard.apk`. Al abrir la app, los móviles con una versión anterior verán «Hay una versión nueva» con el botón Descargar.
+
+**Deshacer una publicación** (no hay endpoint): por SSH, borra `release.json` del volumen; entonces se puede volver a publicar. Los móviles que ya instalaron esa versión necesitan una con `versionCode` mayor.
 
 ## Sesión
 

@@ -8,8 +8,8 @@ using TaskBoard.Api.Services;
 namespace TaskBoard.Api.Auth;
 
 /// <summary>
-/// Autenticación con token personal (tb_pat_...). Solo la usa /mcp: la API REST sigue exigiendo
-/// la sesión normal, así que un token con pocos permisos no abre nada más.
+/// Autenticación con token personal (tb_pat_...). La usan /mcp y la publicación del APK: el resto de la
+/// API REST sigue exigiendo la sesión normal, así que un token con pocos permisos no abre nada más.
 /// </summary>
 public class ApiTokenAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,

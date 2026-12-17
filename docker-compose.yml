@@ -42,13 +42,12 @@ services:
       # Cerebro (opcional): sin token o sin dueño queda desconectado
       Brain__GitHubToken: ${BRAIN_GITHUB_TOKEN:-}
       Brain__OwnerEmail: ${BRAIN_OWNER_EMAIL:-}
-      # Versión del APK que se anuncia a la app (vacía = ninguna)
-      App__Release__VersionCode: ${APP_VERSION_CODE:-}
-      App__Release__VersionName: ${APP_VERSION_NAME:-}
       Resend__ApiKey: ${RESEND_API_KEY:-}
       # ":-" aplica el valor por defecto si RESEND_FROM no existe o está vacía
       # (vacía sustituiría al valor de appsettings.json y Resend rechazaría el envío)
       Resend__From: "${RESEND_FROM:-TaskBoard <onboarding@resend.dev>}"
+    volumes:
+      - api-releases:/app/releases          # el APK publicado
     depends_on:
       db:
         condition: service_healthy
@@ -62,12 +61,11 @@ services:
   web:
     build:
       context: ./TaskBoard.Web
-    volumes:
-      - ./descargas:/usr/share/nginx/html/descargas:ro
     depends_on:
       - api
     mem_limit: 64m
     restart: unless-stopped
 
 volumes:
+  api-releases:
   mssql-data:
