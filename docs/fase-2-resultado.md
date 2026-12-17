@@ -1,6 +1,59 @@
 # Fase 2 · resultado del hito 2.1
 
-La guía de prueba y los pasos de despliegue se completan al cerrar el hito.
+Rama `feat/fase-2-centro-del-dia`. Bloques A a E terminados. **Nada desplegado ni subido.**
+
+## Qué hay
+- **Conector MCP** en `/mcp` con 21 herramientas y tokens personales (Ajustes → Conexiones).
+- **Hoy**: pestaña y pantalla inicial con la nota y el horario; ▶/⏹, real frente a previsto, «¿Has terminado?».
+- **Tareas** sencillas y largas (curso, proyecto, meta) con áreas, pasos y %.
+- **Ejercicios** en su propia pestaña.
+- **Tiempo** por tarea, bloque o área, que se conserva aunque se borre la tarea.
+
+Capturas a 360 px en [capturas/fase-2](capturas/fase-2). Seguridad: [modelo de amenazas](seguridad/modelo-amenazas-fase-2.md). Decisiones: [ADR 0003](adr/0003-claude-planifica-taskboard-ejecuta.md) y [registro](fase-2-progreso.md).
+
+## Comprobado
+- `dotnet test`: 101 pruebas. `test:mobile`: 105 comprobaciones sin desplazamiento horizontal.
+- Recorrido con MCP Inspector en local: planificar, empezar y parar el tiempo, ver día y resumen; token revocado 401, origen ajeno 403, token en REST 401.
+- Navegador: ▶ en un bloque y «¿Has terminado?» hasta dejarlo hecho.
+
+## Sin comprobar (conviene mirarlo al desplegar)
+- El conector desde la **app de Claude**: solo se ha probado con MCP Inspector.
+- `/mcp` detrás de Traefik y el `location /mcp` de nginx, en producción.
+- El APK 1.3 en un móvil real, y sus notificaciones.
+- Las migraciones sobre una copia de los datos de producción.
+
+## Límites conocidos
+- Sin notificaciones push: los avisos de un plan hecho por Claude se programan al abrir la app.
+- «¿Has terminado?» como diálogo solo sale con la app abierta; cerrada, queda el aviso local.
+- La pantalla de tokens ya ofrece `gym:write` y `brain:*`, que todavía no tienen herramientas (llegan en 2.2).
+- La app 1.2 sigue funcionando, pero ahora empezar un cronómetro para el que hubiera.
+
+## Guía de prueba (15 minutos)
+1. **Hoy**: «Crear a mano», añade un bloque de estudio con área que incluya la hora actual y pulsa «Cronómetro».
+2. **Tareas** → «Nueva tarea» → Curso, con horas objetivo y dos pasos. Marca uno y mira la barra.
+3. En el detalle, «Apuntar tiempo» con un tramo de ayer; corrígelo y bórralo.
+4. **Gimnasio** → Ejercicios: busca uno, ábrelo y crea otro desde el editor de rutinas.
+5. **Ajustes → Conexiones**: crea un token de 30 días y conecta Claude (abajo).
+
+### Conectar Claude
+- URL: `https://taskboard.capeva26.com/mcp`
+- Cabecera: `Authorization` con el valor `Bearer <tu token>`. El token solo se ve al crearlo; no lo pegues en un chat ni en el repositorio.
+- Deja las herramientas de escritura en «preguntar siempre» (ver modelo de amenazas).
+- Frases para probar: «¿qué tareas largas tengo?», «planifícame hoy», «empiezo PortSwigger», «acabo», «he estado de 9:10 a 10:00 con inglés».
+
+## Despliegue
+1. **Copia de la base de datos** y comprueba que el archivo existe. En el terminal del contenedor de SQL Server (usa su propia variable, no escribas la contraseña):
+   ```sh
+   /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -Q "BACKUP DATABASE [TaskBoard] TO DISK = N'/var/opt/mssql/data/TaskBoard-antes-fase2.bak' WITH CHECKSUM, INIT; RESTORE VERIFYONLY FROM DISK = N'/var/opt/mssql/data/TaskBoard-antes-fase2.bak' WITH CHECKSUM"
+   ```
+   Ajusta el nombre de la base de datos si en producción es otro.
+2. Fusiona la rama en la que despliega Coolify.
+3. Despliega **primero la API** (aplica las migraciones al arrancar; mira el log) y **después la web**.
+4. No hay variables de entorno nuevas.
+5. Comprueba: `curl -i -X POST https://taskboard.capeva26.com/mcp` debe responder **401**.
+6. Instala el APK 1.3.
+
+**Vuelta atrás:** restaura la copia y despliega la versión anterior. Deshacer las migraciones a mano no sirve si ya hay tiempo sin tarea.
 
 ## SQL de las migraciones
 La API las aplica sola al arrancar. **Haz una copia de la base de datos antes de desplegar.**

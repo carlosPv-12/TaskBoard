@@ -30,6 +30,15 @@ Tareas, hábitos, finanzas y gimnasio en una sola app. API .NET 10 + SQL Server 
 
 Especificación completa: [docs/fase-1-gimnasio.md](docs/fase-1-gimnasio.md).
 
+## Centro del día (fase 2)
+
+- **Hoy** (pantalla inicial): nota y horario del día, cronómetro por bloque y «¿Has terminado?».
+- **Tareas**: sencillas o largas (curso, proyecto, meta), con áreas, pasos, horas y %.
+- **Conector para Claude** (MCP) en `/mcp`, con tokens personales creados en Ajustes → Conexiones. Para probarlo en local: `npx @modelcontextprotocol/inspector --cli http://localhost:5057/mcp --transport http --header "Authorization: Bearer $TOKEN" --method tools/list`.
+- Las horas del horario son de Madrid; los instantes se guardan en UTC.
+
+Especificación: [docs/fase-2-centro-del-dia.md](docs/fase-2-centro-del-dia.md). Resultado y despliegue: [docs/fase-2-resultado.md](docs/fase-2-resultado.md). Amenazas: [docs/seguridad](docs/seguridad/modelo-amenazas-fase-2.md).
+
 ## APK
 
 ```

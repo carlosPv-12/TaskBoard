@@ -94,3 +94,10 @@
 - Al borrar una tarea, su cronómetro en marcha se para y los avisos de la app dicen que las horas se conservan.
 
 **Pregunta pendiente:** ninguna.
+
+## 2026-12-17 14:25 · Cierre del hito 2.1
+**Hecho**
+- Guía de prueba, despliegue y SQL en `fase-2-resultado.md`; README, modelo de amenazas y ADR 0003; capturas a 360 px; APK de depuración 1.3.
+- Recorrido con MCP Inspector en local, correcto.
+
+**Pendiente de ti:** revisar y desplegar. No empiezo el 2.2 hasta que me lo digas. Nada subido a remoto.
