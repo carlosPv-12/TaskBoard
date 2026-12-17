@@ -1,0 +1,81 @@
+<header class="head">
+  <div>
+    <h1>Inicio</h1>
+    <p>{{ today | date: "EEEE d 'de' MMMM" }}</p>
+  </div>
+  @if (editing()) {
+    <button mat-flat-button type="button" (click)="editing.set(false)">Listo</button>
+  } @else {
+    <button mat-icon-button type="button" (click)="edit()" [disabled]="!widgets()" aria-label="Editar Inicio">
+      <mat-icon>edit</mat-icon>
+    </button>
+  }
+</header>
+
+@if (failed()) {
+  <div class="state">
+    <mat-icon>cloud_off</mat-icon>
+    <p>No se pudo cargar Inicio.</p>
+    <button mat-stroked-button type="button" (click)="load()">Reintentar</button>
+  </div>
+} @else if (widgets(); as list) {
+  @if (list.length === 0) {
+    <div class="state">
+      <mat-icon>dashboard_customize</mat-icon>
+      <p>Inicio está vacío.</p>
+      <button mat-stroked-button type="button" (click)="edit(); add()">Añadir widget</button>
+    </div>
+  }
+
+  <div class="grid" cdkDropList cdkDropListOrientation="mixed" (cdkDropListDropped)="drop($event)" [class.editing]="editing()">
+    @for (widget of list; track widget.id) {
+      @let info = meta(widget.type);
+      <section class="widget size-{{ widget.size }}" cdkDrag [cdkDragDisabled]="!editing()"
+        [cdkDragStartDelay]="{ touch: 150, mouse: 0 }" [attr.aria-label]="info.name"
+        (pointerdown)="pressStart($event)" (pointermove)="pressMove($event)" (pointerup)="pressEnd()"
+        (pointercancel)="pressEnd()" (pointerleave)="pressEnd()">
+        <div class="card">
+          <header>
+            <mat-icon>{{ info.icon }}</mat-icon>
+            <h2>{{ info.name }}</h2>
+            @if (editing()) {
+              <button mat-icon-button type="button" [matMenuTriggerFor]="menu" [attr.aria-label]="'Opciones de ' + info.name">
+                <mat-icon>more_horiz</mat-icon>
+              </button>
+              <mat-menu #menu="matMenu" xPosition="before">
+                @for (size of info.sizes; track size) {
+                  <button mat-menu-item type="button" (click)="resize(widget, size)">
+                    <mat-icon>{{ widget.size === size ? 'radio_button_checked' : 'radio_button_unchecked' }}</mat-icon>
+                    Tamaño {{ size }}
+                  </button>
+                }
+                @if (widget.type === 'tasks') {
+                  <button mat-menu-item type="button" [matMenuTriggerFor]="areaMenu"><mat-icon>tune</mat-icon>Ajustes: área</button>
+                }
+                <button mat-menu-item type="button" (click)="remove(widget)"><mat-icon>delete</mat-icon>Quitar</button>
+              </mat-menu>
+              <mat-menu #areaMenu="matMenu">
+                <button mat-menu-item type="button" (click)="setArea(widget, null)">Todas las áreas</button>
+                @for (area of areas(); track area.id) {
+                  <button mat-menu-item type="button" (click)="setArea(widget, area.id)">{{ area.name }}</button>
+                }
+              </mat-menu>
+            }
+          </header>
+          <div class="body" [attr.inert]="editing() ? '' : null">
+            <app-widget-body [widget]="widget" [refresh]="refresh()" />
+          </div>
+        </div>
+      </section>
+    }
+  </div>
+
+  @if (editing()) {
+    <button mat-stroked-button class="add" type="button" (click)="add()"><mat-icon>add</mat-icon>Añadir widget</button>
+  }
+} @else {
+  <div class="grid">
+    <section class="widget size-L"><div class="card skeleton"></div></section>
+    <section class="widget size-M"><div class="card skeleton"></div></section>
+  </div>
+}

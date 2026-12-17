@@ -67,7 +67,7 @@ export class LoginComponent {
 
      action$.subscribe({
       next: () => {
-        const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') ?? '/day';
+        const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') ?? '/home';
         this.router.navigateByUrl(returnUrl);
       },
       error: (error: HttpErrorResponse) => {

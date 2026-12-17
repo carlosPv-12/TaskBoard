@@ -1,59 +1,61 @@
-# Fase 2 · resultado del hito 2.1
+# Fase 2 · resultado del hito 2.2
 
-Rama `feat/fase-2-centro-del-dia`. Bloques A a E terminados. **Nada desplegado ni subido.**
+Rama `feat/fase-2-inicio-cerebro`. Bloques F, G y H terminados. **Nada desplegado ni subido.**
+El hito 2.1 ya está en producción.
 
-## Qué hay
-- **Conector MCP** en `/mcp` con 21 herramientas y tokens personales (Ajustes → Conexiones).
-- **Hoy**: pestaña y pantalla inicial con la nota y el horario; ▶/⏹, real frente a previsto, «¿Has terminado?».
-- **Tareas** sencillas y largas (curso, proyecto, meta) con áreas, pasos y %.
-- **Ejercicios** en su propia pestaña.
-- **Tiempo** por tarea, bloque o área, que se conserva aunque se borre la tarea.
+## Qué hay de nuevo
+- **Inicio**: la pantalla inicial, con widgets (Hoy, Cronómetro, Gimnasio, Hábitos, Tareas largas, Plan 2027, Cuerpo, Cerebro y Preguntar a Claude). Pulsación larga o «Editar» para moverlos, cambiar el tamaño, quitarlos o añadir.
+- **Navegación**: Inicio · Tareas · Hábitos · Gimnasio · Cerebro. «Hoy» se abre desde su widget.
+- **Cerebro**: Hoy (situación, preguntas, bitácora, hitos), Buscar, lectura de notas y Mis capturas.
+- **«+ Idea»**: botón en toda la app; sin conexión, la captura espera en el móvil y se envía sola.
+- **Conector**: 5 herramientas `cerebro_*` (26 en total).
 
-Capturas a 360 px en [capturas/fase-2](capturas/fase-2). Seguridad: [modelo de amenazas](seguridad/modelo-amenazas-fase-2.md). Decisiones: [ADR 0003](adr/0003-claude-planifica-taskboard-ejecuta.md) y [registro](fase-2-progreso.md).
+Capturas a 360 px en [capturas/fase-2](capturas/fase-2) (con datos y notas inventados). Seguridad: [modelo de amenazas](seguridad/modelo-amenazas-fase-2.md). Decisiones: [ADR 0002](adr/0002-cerebro-via-api-de-github.md) y [registro](fase-2-progreso.md).
 
 ## Comprobado
-- `dotnet test`: 101 pruebas. `test:mobile`: 105 comprobaciones sin desplazamiento horizontal.
-- Recorrido con MCP Inspector en local: planificar, empezar y parar el tiempo, ver día y resumen; token revocado 401, origen ajeno 403, token en REST 401.
-- Navegador: ▶ en un bloque y «¿Has terminado?» hasta dejarlo hecho.
+- `dotnet test`: 123 pruebas.
+- `test:mobile`: 43 comprobaciones por ancho (360, 390 y 412 px) sin desplazamiento horizontal.
+- En el navegador, contra un GitHub simulado: una nota con `<script>`, imagen remota y enlace `javascript:` no ejecuta ni carga nada; enlaces entre notas; guardar una idea; sin conexión queda en cola y se envía al volver; editar Inicio.
+- Con tu repositorio real, **solo lectura**: sincroniza y lee preguntas, bitácora e hitos.
 
-## Sin comprobar (conviene mirarlo al desplegar)
-- El conector desde la **app de Claude**: solo se ha probado con MCP Inspector.
-- `/mcp` detrás de Traefik y el `location /mcp` de nginx, en producción.
-- El APK 1.3 en un móvil real, y sus notificaciones.
+## Sin comprobar
+- **Escribir una captura en tu repositorio real** (y que llegue a Obsidian). Es el primer paso de la guía.
+- El APK 1.4 en un móvil, incluida la cola sin conexión y «Abrir en Obsidian».
+- Las herramientas `cerebro_*` desde la app de Claude.
 - Las migraciones sobre una copia de los datos de producción.
 
 ## Límites conocidos
-- Sin notificaciones push: los avisos de un plan hecho por Claude se programan al abrir la app.
-- «¿Has terminado?» como diálogo solo sale con la app abierta; cerrada, queda el aviso local.
-- La pantalla de tokens ya ofrece `gym:write` y `brain:*`, que todavía no tienen herramientas (llegan en 2.2).
-- La app 1.2 sigue funcionando, pero ahora empezar un cronómetro para el que hubiera.
+- «Semana de descarga» no aparece en el widget Plan 2027: la especificación no dice cómo saber cuándo toca.
+- En los hitos del cerebro, las filas que solo dicen el mes («Marzo») no se muestran.
+- «Compartir con TaskBoard» desde otras apps de Android: pendiente.
+- Las notas del cerebro no se guardan en el móvil: sin conexión solo funciona «+ Idea».
+- La web pasa 13 kB del aviso de tamaño inicial (600 kB).
+- Sin notificaciones push (igual que en 2.1).
 
 ## Guía de prueba (15 minutos)
-1. **Hoy**: «Crear a mano», añade un bloque de estudio con área que incluya la hora actual y pulsa «Cronómetro».
-2. **Tareas** → «Nueva tarea» → Curso, con horas objetivo y dos pasos. Marca uno y mira la barra.
-3. En el detalle, «Apuntar tiempo» con un tramo de ayer; corrígelo y bórralo.
-4. **Gimnasio** → Ejercicios: busca uno, ábrelo y crea otro desde el editor de rutinas.
-5. **Ajustes → Conexiones**: crea un token de 30 días y conecta Claude (abajo).
-
-### Conectar Claude
-- URL: `https://taskboard.capeva26.com/mcp`
-- Cabecera: `Authorization` con el valor `Bearer <tu token>`. El token solo se ve al crearlo; no lo pegues en un chat ni en el repositorio.
-- Deja las herramientas de escritura en «preguntar siempre» (ver modelo de amenazas).
-- Frases para probar: «¿qué tareas largas tengo?», «planifícame hoy», «empiezo PortSwigger», «acabo», «he estado de 9:10 a 10:00 con inglés».
+1. Toca **+ Idea**, escribe «prueba 2.2» y guarda. En GitHub debe aparecer un archivo en `00-Bandeja/Capturas/` (y en Obsidian al sincronizar). Bórralo después si quieres.
+2. Modo avión → otra idea → «Se enviará cuando haya conexión». Quita el modo avión y mira **Cerebro → Mis capturas**.
+3. **Cerebro → Hoy**: compara preguntas e hitos con tus notas. **Buscar** una palabra con tilde sin ponerla.
+4. **Inicio**: mantén pulsado un widget, muévelo, cambia su tamaño, quita uno y añádelo otra vez. Cierra y abre la app.
+5. En el widget **Hoy**, abre el día.
+6. Claude: crea un token nuevo con `brain:read` y `brain:write` (más los que ya usabas), ponlo en el conector y prueba «¿cómo voy con el plan?», «busca en mis notas …» y «apunta esta idea: …».
 
 ## Despliegue
-1. **Copia de la base de datos** y comprueba que el archivo existe. En el terminal del contenedor de SQL Server (usa su propia variable, no escribas la contraseña):
+1. **Copia de la base de datos** y comprueba que el archivo existe. En el terminal del contenedor de SQL Server:
    ```sh
-   /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -Q "BACKUP DATABASE [TaskBoard] TO DISK = N'/var/opt/mssql/data/TaskBoard-antes-fase2.bak' WITH CHECKSUM, INIT; RESTORE VERIFYONLY FROM DISK = N'/var/opt/mssql/data/TaskBoard-antes-fase2.bak' WITH CHECKSUM"
+   /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -Q "BACKUP DATABASE [TaskBoard] TO DISK = N'/var/opt/mssql/data/TaskBoard-antes-fase2-2.bak' WITH CHECKSUM, INIT; RESTORE VERIFYONLY FROM DISK = N'/var/opt/mssql/data/TaskBoard-antes-fase2-2.bak' WITH CHECKSUM"
    ```
    Ajusta el nombre de la base de datos si en producción es otro.
-2. Fusiona la rama en la que despliega Coolify.
-3. Despliega **primero la API** (aplica las migraciones al arrancar; mira el log) y **después la web**.
-4. No hay variables de entorno nuevas.
-5. Comprueba: `curl -i -X POST https://taskboard.capeva26.com/mcp` debe responder **401**.
-6. Instala el APK 1.3.
+2. En Coolify, en **taskboard-api**, añade `Brain__GitHubToken` (marcado como secreto) y `Brain__OwnerEmail` (el correo de tu cuenta de TaskBoard en producción).
+3. Fusiona la rama en la que despliega Coolify.
+4. Despliega **primero la API** (aplica las migraciones al arrancar; mira el log) y **después la web**.
+5. Abre Cerebro: debe decir «Sincronizado hace…». Si dice «Cerebro sin conectar», revisa el correo y el token.
+6. Instala el APK 1.4.
 
-**Vuelta atrás:** restaura la copia y despliega la versión anterior. Deshacer las migraciones a mano no sirve si ya hay tiempo sin tarea.
+**Vuelta atrás:** despliega la versión anterior. Las migraciones de 2.2 solo añaden tablas, así que la 2.1 funciona con ellas; la copia es por si acaso.
+
+## Antes: hito 2.1
+Conector MCP y tokens, horario del día, tareas largas, pestaña de ejercicios y tiempo por tarea, bloque y área. Desplegado y en producción; su guía está en el historial de este archivo y sus decisiones en [ADR 0003](adr/0003-claude-planifica-taskboard-ejecuta.md).
 
 ## SQL de las migraciones
 La API las aplica sola al arrancar. **Haz una copia de la base de datos antes de desplegar.**
@@ -626,4 +628,107 @@ COMMIT;
 GO
 
 
+```
+
+### UserDashboard (hito 2.2, bloque F): solo una tabla nueva
+
+```sql
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217152727_UserDashboard'
+)
+BEGIN
+    CREATE TABLE [UserDashboards] (
+        [UserId] int NOT NULL,
+        [LayoutJson] nvarchar(max) NOT NULL,
+        [UpdatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_UserDashboards] PRIMARY KEY ([UserId]),
+        CONSTRAINT [FK_UserDashboards_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217152727_UserDashboard'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261217152727_UserDashboard', N'10.0.12');
+END;
+
+COMMIT;
+GO
+```
+
+### BrainNotes (hito 2.2, bloque G): solo tablas nuevas
+
+```sql
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217183153_BrainNotes'
+)
+BEGIN
+    CREATE TABLE [BrainCaptures] (
+        [Id] int NOT NULL IDENTITY,
+        [UserId] int NOT NULL,
+        [ClientId] nvarchar(40) NULL,
+        [Path] nvarchar(400) NOT NULL,
+        [Type] nvarchar(20) NOT NULL,
+        [Text] nvarchar(max) NOT NULL,
+        [Link] nvarchar(2000) NULL,
+        [Source] nvarchar(20) NOT NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_BrainCaptures] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_BrainCaptures_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217183153_BrainNotes'
+)
+BEGIN
+    CREATE TABLE [BrainNotes] (
+        [Path] nvarchar(400) COLLATE Latin1_General_100_BIN2 NOT NULL,
+        [Sha] nvarchar(64) NOT NULL,
+        [Title] nvarchar(300) NOT NULL,
+        [Folder] nvarchar(400) NOT NULL,
+        [Frontmatter] nvarchar(max) NOT NULL,
+        [Content] nvarchar(max) NOT NULL,
+        [Links] nvarchar(max) NOT NULL,
+        [UpdatedAt] datetime2 NOT NULL,
+        [SyncedAt] datetime2 NOT NULL,
+        CONSTRAINT [PK_BrainNotes] PRIMARY KEY ([Path])
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217183153_BrainNotes'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_BrainCaptures_UserId_ClientId] ON [BrainCaptures] ([UserId], [ClientId]) WHERE [ClientId] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217183153_BrainNotes'
+)
+BEGIN
+    CREATE INDEX [IX_BrainCaptures_UserId_CreatedAt] ON [BrainCaptures] ([UserId], [CreatedAt]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217183153_BrainNotes'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261217183153_BrainNotes', N'10.0.12');
+END;
+
+COMMIT;
+GO
 ```

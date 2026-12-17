@@ -1,7 +1,7 @@
 @if (auth.isAuthenticated()) {
   <header class="topbar" [class.scrolled]="scrolled()">
     <div class="topbar-inner">
-      <a class="brand" routerLink="/day" aria-label="TaskBoard, ir a Hoy">
+      <a class="brand" routerLink="/home" aria-label="TaskBoard, ir a Inicio">
         <span class="mark" aria-hidden="true"><mat-icon>check</mat-icon></span>
         <span class="brand-name">TaskBoard</span>
       </a>
@@ -47,6 +47,12 @@
   }
 }
 
-<main class="content" [class.with-tabbar]="auth.isAuthenticated()">
+@if (auth.isAuthenticated() && brain.connected() && !activeSession.session() && !native.keyboardOpen()) {
+  <button mat-fab type="button" class="idea" (click)="capture()" aria-label="Apuntar una idea" title="+ Idea">
+    <mat-icon>lightbulb</mat-icon>
+  </button>
+}
+
+<main class="content" [class.with-tabbar]="auth.isAuthenticated()" [class.with-fab]="brain.connected()">
   <router-outlet />
 </main>

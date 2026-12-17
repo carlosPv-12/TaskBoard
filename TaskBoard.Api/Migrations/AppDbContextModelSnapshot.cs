@@ -199,6 +199,104 @@ namespace TaskBoard.Api.Migrations
                     b.ToTable("BodyMeasurements");
                 });
 
+            modelBuilder.Entity("TaskBoard.Api.Models.BrainCapture", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ClientId")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Link")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(5000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "ClientId")
+                        .IsUnique()
+                        .HasFilter("[ClientId] IS NOT NULL");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.ToTable("BrainCaptures");
+                });
+
+            modelBuilder.Entity("TaskBoard.Api.Models.BrainNote", b =>
+                {
+                    b.Property<string>("Path")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Folder")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("Frontmatter")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Links")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Sha")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime>("SyncedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Path");
+
+                    b.ToTable("BrainNotes");
+                });
+
             modelBuilder.Entity("TaskBoard.Api.Models.DayBlock", b =>
                 {
                     b.Property<int>("Id")
@@ -757,6 +855,23 @@ namespace TaskBoard.Api.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("TaskBoard.Api.Models.UserDashboard", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LayoutJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("UserDashboards");
+                });
+
             modelBuilder.Entity("TaskBoard.Api.Models.UserProfile", b =>
                 {
                     b.Property<int>("Id")
@@ -929,6 +1044,17 @@ namespace TaskBoard.Api.Migrations
                 });
 
             modelBuilder.Entity("TaskBoard.Api.Models.BodyMeasurement", b =>
+                {
+                    b.HasOne("TaskBoard.Api.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("TaskBoard.Api.Models.BrainCapture", b =>
                 {
                     b.HasOne("TaskBoard.Api.Models.User", "User")
                         .WithMany()
@@ -1126,6 +1252,17 @@ namespace TaskBoard.Api.Migrations
                     b.Navigation("DayBlock");
 
                     b.Navigation("TaskItem");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("TaskBoard.Api.Models.UserDashboard", b =>
+                {
+                    b.HasOne("TaskBoard.Api.Models.User", "User")
+                        .WithOne()
+                        .HasForeignKey("TaskBoard.Api.Models.UserDashboard", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("User");
                 });

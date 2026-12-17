@@ -3,16 +3,19 @@ import { DOCUMENT } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
+import { MatBottomSheet, MatBottomSheetModule } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule, MatIconRegistry } from '@angular/material/icon';
 import { AuthService } from './core/auth/auth.service';
 import { NativeService } from './core/native/native.service';
 import { NotificationService } from './core/notifications/notification.service';
+import { BrainService } from './features/brain/brain.service';
+import { CaptureQueueService } from './features/brain/capture-queue.service';
 import { ActiveSessionService } from './features/gym/services/active-session.service';
 import { TimerWatchService } from './features/time/timer-watch.service';
 import { RestControlsComponent } from './features/gym/rest-controls/rest-controls.component';
 
-type Section = 'day' | 'tasks' | 'habits' | 'gym';
+type Section = 'home' | 'tasks' | 'habits' | 'gym' | 'brain';
 
 interface NavItem {
   path: string;
@@ -23,7 +26,7 @@ interface NavItem {
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatButtonModule, MatIconModule, RestControlsComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatBottomSheetModule, MatButtonModule, MatIconModule, RestControlsComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   host: { '(window:scroll)': 'onScroll()' }
@@ -33,13 +36,16 @@ export class App {
   protected readonly native = inject(NativeService);
   protected readonly activeSession = inject(ActiveSessionService);
   private readonly router = inject(Router);
+  protected readonly brain = inject(BrainService);
+  private readonly sheet = inject(MatBottomSheet);
   private readonly document = inject(DOCUMENT);
 
   protected readonly navItems: NavItem[] = [
-    { path: '/day', label: 'Hoy', icon: 'today', section: 'day' },
+    { path: '/home', label: 'Inicio', icon: 'home', section: 'home' },
     { path: '/tasks', label: 'Tareas', icon: 'checklist', section: 'tasks' },
     { path: '/habits', label: 'Hábitos', icon: 'self_improvement', section: 'habits' },
-    { path: '/gym', label: 'Gimnasio', icon: 'fitness_center', section: 'gym' }
+    { path: '/gym', label: 'Gimnasio', icon: 'fitness_center', section: 'gym' },
+    { path: '/brain', label: 'Cerebro', icon: 'psychology', section: 'brain' }
   ];
 
   /** La barra superior pasa a "cristal" (translúcida con desenfoque) en cuanto hay scroll. */
@@ -59,8 +65,11 @@ export class App {
     return id !== undefined && new RegExp(`^/gym/sessions/${id}(\\?|$)`).test(this.url());
   });
 
-  private readonly section = computed(
-    () => this.navItems.find(item => this.url().startsWith(item.path))?.section ?? null
+  // La vista de un día cuelga de Inicio
+  private readonly section = computed(() =>
+    this.url().startsWith('/day')
+      ? 'home'
+      : (this.navItems.find(item => this.url().startsWith(item.path))?.section ?? null)
   );
 
   constructor() {
@@ -69,6 +78,14 @@ export class App {
 
     // Botón atrás, teclado, barra de estado y splash (solo dentro del APK)
     this.native.init();
+
+    // Envía las capturas que quedaron sin conexión
+    inject(CaptureQueueService);
+
+    // La hoja de «+ Idea» se descarga por adelantado: tiene que abrirse también sin conexión
+    effect(() => {
+      if (this.brain.connected()) void this.loadCaptureSheet().catch(() => {});
+    });
 
     // Recordatorios locales: se programan al iniciar sesión y se recalculan con cada cambio
     inject(NotificationService);
@@ -87,6 +104,15 @@ export class App {
         delete root.dataset['section'];
       }
     });
+  }
+
+  protected async capture(): Promise<void> {
+    const { CaptureSheetComponent } = await this.loadCaptureSheet();
+    this.sheet.open(CaptureSheetComponent);
+  }
+
+  private loadCaptureSheet() {
+    return import('./features/brain/capture-sheet.component');
   }
 
   protected onScroll(): void {

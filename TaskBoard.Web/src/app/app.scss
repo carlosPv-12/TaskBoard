@@ -152,6 +152,21 @@ $sidebar-width: 248px;
   }
 }
 
+// ── Botón «+ Idea» ──────────────────────────────────────
+.idea {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 90;
+  border-radius: 50%;
+  background: var(--tb-accent);
+  color: var(--tb-on-accent);
+}
+
+.content.with-fab {
+  padding-bottom: 96px;
+}
+
 // ── Escritorio: barra lateral ───────────────────────────
 @media (min-width: 1100px) {
   .topbar {
@@ -344,5 +359,14 @@ $sidebar-width: 248px;
 
   .content.with-tabbar {
     padding-bottom: calc(96px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+  }
+
+  .idea {
+    right: 16px;
+    bottom: calc(76px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+  }
+
+  .content.with-tabbar.with-fab {
+    padding-bottom: calc(150px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
   }
 }

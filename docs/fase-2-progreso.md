@@ -101,3 +101,60 @@
 - Recorrido con MCP Inspector en local, correcto.
 
 **Pendiente de ti:** revisar y desplegar. No empiezo el 2.2 hasta que me lo digas. Nada subido a remoto.
+
+## 2026-12-17 17:00 · Bloque F: Inicio con widgets
+**Hecho**
+- Rama `feat/fase-2-inicio-cerebro` desde `main`. Tabla `UserDashboards` (solo añade, aplicada en local), `/api/home/*` y la pantalla Inicio con edición, arrastre y catálogo.
+- «Hoy» sale de la barra; `/day/:fecha` se abre desde su widget. La app arranca en Inicio.
+
+**Decisiones**
+- «Fondo oscuro y acento naranja»: la app sigue el tema del sistema como hasta ahora; Inicio usa el acento naranja. No fuerzo el modo oscuro.
+- «Ejercicios que han mejorado»: mejor 1RM estimado de los últimos 30 días frente a lo anterior.
+- Plan 2027: cuentan las horas desde el 17-12-2026 en todas las áreas menos Personal; los hitos son todas las tareas de tipo Meta.
+- Vaciar Inicio se respeta; los tipos de widget desconocidos se ignoran.
+- «Semana de descarga» y el widget Cerebro dependen de las notas: van en el bloque G.
+
+## 2026-12-17 17:01 · Bloque F: pendiente de la prueba móvil completa
+- Claude Code paró la API local y la prueba móvil porque el PC se quedó casi sin memoria. A 360 px pasaron 32 comprobaciones, incluidas las tres de Inicio; faltan las últimas 6 de 360 y todas las de 390 y 412. Sin commit.
+- **Pendiente de ti:** liberar memoria y avisarme. Para el bloque G, guardar el token de GitHub en user-secrets (`Brain:GitHubToken`).
+
+## 2026-12-17 19:28 · Bloque F: terminado
+**Tus respuestas:** Inicio usa el acento y el tema comunes (quitado el naranja); hitos = tareas Meta, aprobado; prueba móvil de un ancho en un ancho y sin servidores encendidos al acabar.
+
+**Hecho**
+- `test:mobile` a 360, 390 y 412 por separado: 38 comprobaciones cada uno, sin fallos. `dotnet test` 106/106.
+- Recorrido en navegador del modo edición: tamaño, arrastre, quitar, añadir y que persista.
+- Corregido: los botones del catálogo se leían todos como «Añadir».
+
+**Pregunta pendiente:** ninguna.
+
+## 2026-12-17 19:43 · Bloque G: cerebro
+**Hecho**
+- Caché de notas desde GitHub, capturas, `/api/brain/*`, herramientas `cerebro_*`, pestaña Cerebro, «+ Idea» con cola sin conexión y widget Cerebro. Migración `BrainNotes` (solo tablas nuevas).
+- `dotnet test` 121/121; `test:mobile` 43 comprobaciones por ancho (360, 390, 412) sin fallos, contra un GitHub simulado (`tests/fake-github.mjs`).
+- Con tu token, solo lectura: sincroniza y lee preguntas, bitácora e hitos. No he escrito nada en tu repositorio.
+
+**Decisiones**
+- El cerebro solo lo ve la cuenta de `Brain:OwnerEmail`; sin ella queda desconectado (la app admite registros).
+- En las notas no se cargan imágenes ni HTML activo.
+- La API REST del cerebro admite tokens con permiso `brain:*` (como decía el plan) y registra su uso.
+- En la tabla de hitos, las filas sin año heredan el de la anterior; las que solo dicen el mes no se muestran.
+- El paquete inicial de la web pasa 13 kB del aviso de 600 kB.
+- «Compartir con TaskBoard» en Android: pendiente (la especificación permite dejarlo).
+
+**Pregunta pendiente:** qué es la «semana de descarga» del widget Plan 2027 (cómo se sabe que toca). De momento no se muestra.
+
+## 2026-12-17 19:49 · Bloque H: calidad (fin del hito 2.2)
+**Hecho**
+- Prueba nueva: cada herramienta MCP exige su permiso (tabla fija de las 26) y una cuenta ajena no lee el cerebro.
+- ADR 0002, modelo de amenazas, README, `fase-2-resultado.md` (guía y despliegue), capturas a 360 px con datos inventados y APK 1.4.
+- `dotnet test` 123/123; `test:mobile` 43 comprobaciones por ancho (360, 390, 412) sin fallos.
+- Arreglado al revisar las capturas: la búsqueda partía la palabra resaltada.
+
+**Parado antes de desplegar.** Sin subir ni fusionar la rama.
+
+**Pregunta pendiente:** la «semana de descarga» del widget Plan 2027 (ver bloque G).
+
+## 2026-12-17 20:10 · Hito 2.2 aprobado
+- Visto bueno de Carlos. Se fusiona en `main`.
+- **Siguiente mejora (aprobada, sin programar):** «semana de descarga» en el widget Plan 2027. Las fechas están en el cerebro, en `10-Plan-2027/Semanas-de-descarga.md`, en el frontmatter (lista `descargas`, cada una con inicio y fin). Resuelve la pregunta pendiente de los bloques G y H.

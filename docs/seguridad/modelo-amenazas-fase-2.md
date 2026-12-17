@@ -1,13 +1,15 @@
-# Modelo de amenazas · fase 2, hito 2.1 (conector MCP)
+# Modelo de amenazas · fase 2 (conector MCP, Inicio y cerebro)
 
-Alcance: el endpoint `/mcp`, los tokens personales y las herramientas que leen y escriben tareas, horario, tiempo, hábitos, gimnasio y cuerpo. Método STRIDE.
+Alcance: el endpoint `/mcp`, los tokens personales, las herramientas, la distribución de Inicio y el cerebro (notas traídas de GitHub, `/api/brain` y «+ Idea»). Método STRIDE.
 
 ## Qué se protege
-Los datos personales (incluidos peso y medidas), la integridad del historial (horas, hábitos, entrenos) y el acceso a la cuenta.
+Las notas personales del cerebro, el token de GitHub, los datos personales (incluidos peso y medidas), la integridad del historial (horas, hábitos, entrenos) y el acceso a la cuenta.
 
 ## Fronteras de confianza
 1. Internet → Traefik → API (`/mcp`).
 2. Claude (con un token) → herramientas. Claude actúa por la persona, pero lee texto que puede venir de fuera.
+3. GitHub → API → navegador: el contenido de las notas es **texto externo** aunque el repositorio sea propio (puede incluir texto pegado de una web).
+4. API → GitHub: la API escribe en el repositorio con un token propio.
 
 ## Amenazas
 
@@ -25,5 +27,23 @@ Los datos personales (incluidos peso y medidas), la integridad del historial (ho
 | **E** Elevación | Usar un token para gestionar la cuenta o crear más tokens | `/api/tokens` y el resto del REST exigen sesión normal; cada herramienta declara su permiso y la API no arranca si falta | — |
 | **E** | Ver o cambiar datos de otro usuario | Todas las consultas filtran por el usuario del token; los enlaces (área, tarea, rutina, hábito) se comprueban | Cubierto por pruebas en los servicios principales, no en cada herramienta |
 
+## Cerebro (hito 2.2)
+
+| STRIDE | Amenaza | Lo que hay | Riesgo que queda |
+| --- | --- | --- | --- |
+| **I** | Otra cuenta registrada en la app lee las notas | Solo la cuenta de `Brain:OwnerEmail`; sin esa variable nadie las ve. REST y herramientas lo comprueban | Quien controle esa cuenta (o su correo, para restablecer la contraseña) lee las notas. Conviene una contraseña larga y única |
+| **I** | Se filtra el token de GitHub | Solo en variables de entorno del servidor; no se devuelve ni se registra; grano fino sobre un único repositorio; caduca | Con acceso al servidor se puede leer y reescribir ese repositorio (el historial de Git permite recuperarlo) |
+| **I** | Las notas salen por la base de datos | Se excluyen `_privado`, `40-Vida`, `.claude`, `.obsidian` y `.trash` | La caché y las copias de seguridad contienen las notas sin cifrar |
+| **T/E** | Una nota con HTML o `javascript:` ejecuta código en la app (XSS) y roba la sesión | El markdown se sanea con DOMPurify; se prohíben imágenes, estilos, formularios, marcos y SVG; los enlaces externos se abren aparte; comprobado en el navegador con una nota preparada | Depende de mantener DOMPurify al día. Un enlace externo pulsado lleva a donde diga la nota |
+| **I** | Una nota hace que el móvil avise a un servidor ajeno | No se cargan imágenes ni recursos remotos | — |
+| **T** | Recorrido de rutas (`..`, `%2e%2e`, barras invertidas) | Las rutas se validan y solo se buscan en la caché; el nombre de las capturas lo genera el servidor (letras, números y guiones) | — |
+| **T** | **Instrucción escondida en una nota** que Claude obedece | Las herramientas de lectura devuelven el texto entre `<datos_del_cerebro>` y avisan de que son datos; `brain:read` y `brain:write` separados; la única escritura es crear una captura | Igual que arriba: lo respeta Claude, no lo impone el servidor. Un token con escritura en otras áreas podría usarse |
+| **T** | La app sobrescribe o borra notas | Solo crea archivos nuevos en la bandeja | — |
+| **D** | Muchas capturas o sincronizaciones agotan el límite de GitHub | Límite de peticiones por token e IP, sincronización manual 1/min, texto de 5.000 letras como máximo | — |
+| **I** | Capturas pendientes guardadas en el móvil | Cola por cuenta en el almacenamiento de la app, hasta que se envían | Siguen ahí tras cerrar sesión, legibles para quien acceda al dispositivo desbloqueado con herramientas de desarrollo |
+| **R** | No saber quién creó una captura | El archivo lleva su origen (app o conector) y queda el commit; las llamadas con token se registran sin contenido | El mensaje del commit incluye las primeras 50 letras |
+
 ## Qué hacer si se sospecha de un token
 Ajustes → Conexiones → Revocar (o cambiar la contraseña, que revoca todos), revisar el uso de los últimos 7 días y, si se han alterado datos, restaurar la copia de la base de datos.
+
+Si se sospecha del token de GitHub: revocarlo en GitHub, crear otro y cambiar `Brain__GitHubToken` en Coolify.

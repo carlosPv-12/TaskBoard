@@ -24,6 +24,10 @@ export const routes: Routes = [
     path: '',
     canActivate: [authGuard],
     children: [
+      {
+        path: 'home',
+        loadComponent: () => import('./features/home/home.component').then(m => m.HomeComponent)
+      },
       { path: 'day', pathMatch: 'full', redirectTo: () => `/day/${todayIso()}` },
       {
         path: 'day/:date',
@@ -40,6 +44,10 @@ export const routes: Routes = [
       {
         path: 'gym',
         loadChildren: () => import('./features/gym/gym.routes').then(m => m.GYM_ROUTES)
+      },
+      {
+        path: 'brain',
+        loadChildren: () => import('./features/brain/brain.routes').then(m => m.BRAIN_ROUTES)
       },
       {
         path: 'settings',
@@ -75,7 +83,7 @@ export const routes: Routes = [
           }
         ]
       },
-      { path: '', pathMatch: 'full', redirectTo: 'day' }
+      { path: '', pathMatch: 'full', redirectTo: 'home' }
     ]
   },
   { path: '**', redirectTo: '' }

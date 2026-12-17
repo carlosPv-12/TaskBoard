@@ -152,6 +152,48 @@ public class McpServerTests : IDisposable
         }
     }
 
+    /// <summary>El permiso de cada herramienta, fijado a mano: cambiarlo tiene que ser a propósito.</summary>
+    private static readonly Dictionary<string, string[]> ToolsByScope = new()
+    {
+        [ApiScopes.BrainRead] = ["cerebro_estado", "cerebro_buscar", "cerebro_leer", "cerebro_listar"],
+        [ApiScopes.BrainWrite] = ["cerebro_capturar"],
+        ["day:read"] = ["dia_obtener"],
+        ["day:write"] = ["dia_planificar", "dia_bloque_actualizar", "dia_bloque_completar"],
+        ["gym:read"] = ["gym_resumen", "gym_entrenos", "gym_progreso_ejercicio", "gym_ejercicios_listar", "cuerpo_resumen"],
+        ["habits:read"] = ["habitos_semana"],
+        ["habits:write"] = ["habitos_marcar", "habitos_guardar"],
+        ["tasks:read"] = ["tareas_listar", "areas_listar", "tiempo_resumen"],
+        ["tasks:write"] = ["tareas_guardar", "tareas_progreso", "areas_objetivos"],
+        ["time:write"] = ["tiempo_empezar", "tiempo_parar", "tiempo_registrar"]
+    };
+
+    [Fact]
+    public async Task Each_tool_asks_for_its_own_scope_and_refuses_a_token_without_it()
+    {
+        var expected = ToolsByScope.SelectMany(g => g.Value.Select(tool => (Tool: tool, Scope: g.Key))).ToList();
+        var scopes = _app.Services.GetRequiredService<ToolGate>().Scopes;
+        Assert.Equal(expected.OrderBy(e => e.Tool).Select(e => $"{e.Tool} {e.Scope}"),
+            scopes.OrderBy(s => s.Key).Select(s => $"{s.Key} {s.Value}"));
+
+        var (_, reader) = await _app.UserWithTokenAsync(ApiScopes.HabitsRead);
+        var (_, other) = await _app.UserWithTokenAsync(ApiScopes.GymRead);
+        foreach (var (tool, scope) in expected)
+        {
+            var (isError, text) = await CallAsync(scope == ApiScopes.HabitsRead ? other : reader, tool);
+            Assert.True(isError, tool);
+            Assert.Contains(scope, text);
+        }
+    }
+
+    [Fact]
+    public async Task A_brain_token_of_another_account_reads_nothing()
+    {
+        var (_, token) = await _app.UserWithTokenAsync(ApiScopes.BrainRead);
+        var (isError, text) = await CallAsync(token, "cerebro_estado");
+        Assert.True(isError);
+        Assert.Contains("no está conectado", text);
+    }
+
     [Fact]
     public async Task Missing_scope_is_a_readable_error_and_every_call_is_audited()
     {

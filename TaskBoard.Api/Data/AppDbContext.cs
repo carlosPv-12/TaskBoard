@@ -30,6 +30,9 @@ public class AppDbContext : DbContext
     public DbSet<BodyMeasurement> BodyMeasurements { get; set; }
     public DbSet<ApiToken> ApiTokens { get; set; }
     public DbSet<ApiAuditLog> ApiAuditLogs { get; set; }
+    public DbSet<UserDashboard> UserDashboards { get; set; }
+    public DbSet<BrainNote> BrainNotes { get; set; }
+    public DbSet<BrainCapture> BrainCaptures { get; set; }
 
     /// <summary>
     /// Al borrar una tarea, rutina, hábito o área, sus bloques se quedan sin ese enlace. Se hace aquí
@@ -151,6 +154,37 @@ public class AppDbContext : DbContext
             .WithMany()
             .HasForeignKey(t => t.ParentId)
             .OnDelete(DeleteBehavior.ClientCascade);
+    });
+
+    modelBuilder.Entity<BrainNote>(entity =>
+    {
+        entity.HasKey(n => n.Path);
+        entity.Property(n => n.Path).HasMaxLength(400);
+        // Git distingue mayúsculas en las rutas; la intercalación por defecto de SQL Server, no
+        if (Database.IsSqlServer()) entity.Property(n => n.Path).UseCollation("Latin1_General_100_BIN2");
+        entity.Property(n => n.Sha).HasMaxLength(64);
+        entity.Property(n => n.Title).HasMaxLength(300);
+        entity.Property(n => n.Folder).HasMaxLength(400);
+    });
+
+    modelBuilder.Entity<BrainCapture>(entity =>
+    {
+        entity.Property(c => c.ClientId).HasMaxLength(40);
+        entity.Property(c => c.Path).HasMaxLength(400);
+        entity.Property(c => c.Type).HasMaxLength(20);
+        entity.Property(c => c.Text).HasMaxLength(5000);
+        entity.Property(c => c.Link).HasMaxLength(2000);
+        entity.Property(c => c.Source).HasMaxLength(20);
+        entity.HasIndex(c => new { c.UserId, c.ClientId }).IsUnique();
+        entity.HasIndex(c => new { c.UserId, c.CreatedAt });
+        entity.HasOne(c => c.User).WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
+    });
+
+    modelBuilder.Entity<UserDashboard>(entity =>
+    {
+        entity.HasKey(d => d.UserId);
+        entity.HasOne(d => d.User).WithOne().HasForeignKey<UserDashboard>(d => d.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     });
 
     modelBuilder.Entity<DayPlan>(entity =>

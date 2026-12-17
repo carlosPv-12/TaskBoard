@@ -51,7 +51,8 @@ html {
   --tb-tasks: light-dark(#5e5ce6, #7d7aff);
   --tb-habits: light-dark(#248a3d, #30d158);
   --tb-gym: light-dark(#c93400, #ff9f0a);
-  --tb-day: light-dark(#0066cc, #0a84ff);
+  --tb-home: light-dark(#0071e3, #0a84ff);
+  --tb-brain: light-dark(#0071e3, #0a84ff);
 
   // Barra lateral del escritorio: material translúcido, como el de las barras laterales de macOS
   --tb-sidebar: light-dark(rgb(232 232 237 / 0.78), rgb(28 28 30 / 0.78));
@@ -158,12 +159,6 @@ html {
 
 // ── Un acento por sección (el atributo lo pone App según la ruta) ───────
 // Los colores oscuros más luminosos llevan texto negro encima para mantener el contraste.
-html[data-section='day'] {
-  --tb-accent: var(--tb-day);
-  --tb-accent-soft: light-dark(rgb(0 102 204 / 0.1), rgb(10 132 255 / 0.22));
-  --tb-on-accent: #ffffff;
-}
-
 html[data-section='tasks'] {
   --tb-accent: var(--tb-tasks);
   --tb-accent-soft: light-dark(rgb(94 92 230 / 0.11), rgb(125 122 255 / 0.22));
