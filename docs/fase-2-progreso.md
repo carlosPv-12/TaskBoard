@@ -143,3 +143,14 @@
 - «Compartir con TaskBoard» en Android: pendiente (la especificación permite dejarlo).
 
 **Pregunta pendiente:** qué es la «semana de descarga» del widget Plan 2027 (cómo se sabe que toca). De momento no se muestra.
+
+## 2026-12-17 19:49 · Bloque H: calidad (fin del hito 2.2)
+**Hecho**
+- Prueba nueva: cada herramienta MCP exige su permiso (tabla fija de las 26) y una cuenta ajena no lee el cerebro.
+- ADR 0002, modelo de amenazas, README, `fase-2-resultado.md` (guía y despliegue), capturas a 360 px con datos inventados y APK 1.4.
+- `dotnet test` 123/123; `test:mobile` 43 comprobaciones por ancho (360, 390, 412) sin fallos.
+- Arreglado al revisar las capturas: la búsqueda partía la palabra resaltada.
+
+**Parado antes de desplegar.** Sin subir ni fusionar la rama.
+
+**Pregunta pendiente:** la «semana de descarga» del widget Plan 2027 (ver bloque G).

@@ -21,7 +21,7 @@ import { BrainSearchResult, BrainService } from './brain.service';
           <span class="meta">{{ result.folder }}</span>
           <span class="snippet">
             @for (part of parts(result.snippet); track $index) {
-              @if (part.hit) { <mark>{{ part.text }}</mark> } @else { {{ part.text }} }
+              @if (part.hit) {<mark>{{ part.text }}</mark>} @else {<span>{{ part.text }}</span>}
             }
           </span>
         </a>
