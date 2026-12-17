@@ -33,3 +33,24 @@
 - La prueba móvil falla ahora si hay pestañas ocultas y exige que el diálogo se abra de verdad.
 
 **Pregunta pendiente:** ninguna.
+
+## 2026-12-17 13:51 · Bloque C: pregunta antes de empezar
+**Hecho:** nada todavía (bloques A y B terminados y en commit).
+**Pregunta pendiente:** (1) qué entra en el filtro «Hoy» de Tareas; (2) dónde se ven las tareas completadas con los filtros nuevos.
+
+## 2026-12-17 14:03 · Bloque C: tareas sencillas y largas
+**Hecho**
+- Áreas (8 de serie), tipos de tarea, pasos, %, horas y fechas. Migración `LongTasks` aplicada en local (solo añade y rellena `Status`; SQL en `fase-2-resultado.md`).
+- Pantalla Tareas con filtros por chips, tarjetas con barra, lista compacta, alta por tipo y detalle.
+- MCP `tareas_listar`, `tareas_guardar`, `tareas_progreso`, `areas_listar`, `areas_objetivos`.
+- `dotnet test` 88/88 y `test:mobile` 93 comprobaciones.
+
+**Decisiones**
+- «Hoy» = vence hoy o atrasada, o con el cronómetro en marcha; los bloques del horario se suman en el bloque D. (Elegido por ti.)
+- Las completadas van en una sección plegada al final. (Elegido por ti.)
+- Las subtareas heredan el área y van siempre dentro de su tarea; borrar la principal borra los pasos y su tiempo.
+- El % se redondea hacia abajo y el modo por defecto es: horas si hay objetivo; subtareas en cursos y proyectos; manual en el resto.
+- `tareas_progreso` con porcentaje pasa la tarea a modo manual; `tareas_guardar` solo cambia lo que recibe y nunca borra pasos.
+- Las áreas se crean la primera vez que se piden, no en la migración.
+
+**Pregunta pendiente:** ninguna.

@@ -10,6 +10,7 @@ public class AppDbContext : DbContext
     }
 
     public DbSet<TaskItem> Tasks { get; set; }
+    public DbSet<Area> Areas { get; set; }
     public DbSet<User> Users { get; set; }
     public DbSet<TimeEntry> TimeEntries { get; set; }
     public DbSet<Habit> Habits { get; set; }
@@ -48,6 +49,36 @@ public class AppDbContext : DbContext
             .WithMany()
             .HasForeignKey(r => r.UserId)
             .OnDelete(DeleteBehavior.Cascade);
+    });
+
+    modelBuilder.Entity<Area>(entity =>
+    {
+        entity.Property(a => a.Name).HasMaxLength(60);
+        entity.Property(a => a.Color).HasMaxLength(20);
+        entity.Property(a => a.Icon).HasMaxLength(40);
+        entity.HasIndex(a => new { a.UserId, a.Name }).IsUnique();
+        entity.HasOne(a => a.User)
+            .WithMany()
+            .HasForeignKey(a => a.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+    });
+
+    modelBuilder.Entity<TaskItem>(entity =>
+    {
+        entity.Property(t => t.Description).HasMaxLength(2000);
+        entity.Property(t => t.Url).HasMaxLength(500);
+        entity.Property(t => t.ExternalKey).HasMaxLength(80);
+        entity.HasIndex(t => t.UserId);
+        entity.HasIndex(t => new { t.UserId, t.ExternalKey }).IsUnique();
+        // Sin cascada: SQL Server no admite dos caminos de borrado desde Users
+        entity.HasOne(t => t.Area)
+            .WithMany()
+            .HasForeignKey(t => t.AreaId)
+            .OnDelete(DeleteBehavior.ClientSetNull);
+        entity.HasOne(t => t.Parent)
+            .WithMany()
+            .HasForeignKey(t => t.ParentId)
+            .OnDelete(DeleteBehavior.ClientCascade);
     });
 
     modelBuilder.Entity<ApiToken>(entity =>

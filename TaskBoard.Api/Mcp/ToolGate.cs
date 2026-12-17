@@ -78,7 +78,7 @@ public sealed class ToolGate : IDisposable
                     : Error("Demasiadas peticiones. Espera un minuto y vuelve a intentarlo.");
             }
         }
-        catch (McpException ex)
+        catch (Exception ex) when (ex is McpException or RuleException)
         {
             // Mensajes escritos a propósito para quien llama
             result = Error(ex.Message);

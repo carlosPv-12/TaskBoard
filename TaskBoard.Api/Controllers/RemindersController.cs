@@ -47,7 +47,7 @@ public class RemindersController : ControllerBase
 
         // Tareas pendientes que NO tienen el cronómetro en marcha
         var tasks = await _context.Tasks
-            .Where(t => t.UserId == userId && !t.IsDone && !t.TimeEntries.Any(e => e.StoppedAt == null))
+            .Where(t => t.UserId == userId && t.ParentId == null && !t.IsDone && !t.TimeEntries.Any(e => e.StoppedAt == null))
             .Select(t => new
             {
                 t.Id,

@@ -1,20 +1,26 @@
-import { TimeEntry } from './task.models';
+import { CreateTaskRequest, Task } from './task.models';
 
-/** Entrada en marcha (sin stoppedAt), o null si el cronómetro está parado. */
-export function activeEntryOf(entries: readonly TimeEntry[]): TimeEntry | null {
-  return entries.find(entry => entry.stoppedAt === null) ?? null;
+/** Segundos del cronómetro en marcha, o 0. */
+export function sessionSecondsOf(task: Task, now: number): number {
+  if (task.activeStartedAt === null) return 0;
+  return Math.max(0, Math.floor((now - Date.parse(task.activeStartedAt)) / 1000));
 }
 
-/** Segundos transcurridos desde que arrancó una entrada hasta "now" (ms). */
-export function elapsedSeconds(entry: TimeEntry, now: number): number {
-  return Math.max(0, Math.floor((now - Date.parse(entry.startedAt)) / 1000));
+export function totalSecondsOf(task: Task, now: number): number {
+  return task.trackedSeconds + sessionSecondsOf(task, now);
 }
 
-/** Tiempo total: entradas cerradas (duración del backend) + la activa en vivo. */
-export function totalSecondsOf(entries: readonly TimeEntry[], now: number): number {
-  return entries.reduce(
-    (sum, entry) =>
-      sum + (entry.stoppedAt === null ? elapsedSeconds(entry, now) : entry.durationSeconds ?? 0),
-    0
-  );
+/** Todo lo que hay que mandar al editar el detalle sin perder campos. */
+export function toRequest(task: Task): CreateTaskRequest {
+  const { title, kind, areaId, description, url, status, startDate, dueDate, targetMinutes, progressMode, progressPercent } = task;
+  return { title, kind, areaId, description, url, status, startDate, dueDate, targetMinutes, progressMode, progressPercent };
+}
+
+/** «faltan 72 días», «vence hoy», «atrasada 3 días». Las fechas son "yyyy-MM-dd". */
+export function dueLabel(dueDate: string, today: string): string {
+  const days = Math.round((Date.parse(dueDate) - Date.parse(today)) / 86_400_000);
+  if (days === 0) return 'vence hoy';
+  if (days === 1) return 'vence mañana';
+  if (days > 1) return `faltan ${days} días`;
+  return days === -1 ? 'atrasada 1 día' : `atrasada ${-days} días`;
 }

@@ -5,6 +5,7 @@ using TaskBoard.Api.Data;
 using TaskBoard.Api.Dtos;
 using TaskBoard.Api.Extensions;
 using TaskBoard.Api.Models;
+using TaskBoard.Api.Services;
 
 namespace TaskBoard.Api.Controllers;
 
@@ -14,23 +15,17 @@ namespace TaskBoard.Api.Controllers;
 public class TasksController : ControllerBase
 {
     private readonly AppDbContext _context;
+    private readonly TaskService _tasks;
 
-    public TasksController(AppDbContext context)
+    public TasksController(AppDbContext context, TaskService tasks)
     {
         _context = context;
+        _tasks = tasks;
     }
 
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<TaskDto>>> GetAll()
-    {
-        var userId = User.GetUserId();
-
-        var tasks = await _context.Tasks
-            .Where(t => t.UserId == userId)
-            .ToListAsync();
-
-        return Ok(tasks.Select(MapToDto));
-    }
+    public async Task<ActionResult<IEnumerable<TaskDto>>> GetAll() =>
+        Ok(await _tasks.ListAsync(User.GetUserId()));
 
     // GET /api/Tasks/stats?period=week&date=2026-09-27&timeZone=Europe/Madrid
     [HttpGet("stats")]
@@ -131,87 +126,46 @@ public class TasksController : ControllerBase
     [HttpGet("{id:int}")]
     public async Task<ActionResult<TaskDto>> GetById(int id)
     {
-        var userId = User.GetUserId();
-
-        var task = await _context.Tasks
-            .FirstOrDefaultAsync(t => t.Id == id && t.UserId == userId);
-
-        if (task is null)
-        {
-            return NotFound();
-        }
-
-        return Ok(MapToDto(task));
+        var task = await _tasks.GetAsync(User.GetUserId(), id);
+        return task is null ? NotFound() : Ok(task);
     }
 
     [HttpPost]
     public async Task<ActionResult<TaskDto>> Create(CreateTaskDto dto)
     {
         var userId = User.GetUserId();
-
-        var task = new TaskItem
-        {
-            UserId = userId,
-            Title = dto.Title,
-            IsDone = false,
-            CreatedAt = DateTime.UtcNow
-        };
-
-        _context.Tasks.Add(task);
-        await _context.SaveChangesAsync();
-
-        return CreatedAtAction(nameof(GetById), new { id = task.Id }, MapToDto(task));
+        var task = await _tasks.CreateAsync(userId, dto);
+        return CreatedAtAction(nameof(GetById), new { id = task.Id }, await _tasks.GetAsync(userId, task.Id));
     }
 
+    // Solo título y hecho/pendiente: lo que usan la lista y la app 1.2
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, UpdateTaskDto dto)
     {
         var userId = User.GetUserId();
-
-        var task = await _context.Tasks
-            .FirstOrDefaultAsync(t => t.Id == id && t.UserId == userId);
-
+        var task = await _context.Tasks.FirstOrDefaultAsync(t => t.Id == id && t.UserId == userId);
         if (task is null)
         {
             return NotFound();
         }
 
         task.Title = dto.Title;
-        task.IsDone = dto.IsDone;
+        if (dto.IsDone != task.IsDone)
+        {
+            await _tasks.SetStatusAsync(task, dto.IsDone ? TaskState.Done : TaskState.Pending);
+        }
         await _context.SaveChangesAsync();
 
         return NoContent();
     }
+
+    [HttpPut("{id:int}/details")]
+    public async Task<IActionResult> UpdateDetails(int id, CreateTaskDto dto) =>
+        await _tasks.UpdateAsync(User.GetUserId(), id, dto) ? NoContent() : NotFound();
 
     [HttpDelete("{id:int}")]
-    public async Task<IActionResult> Delete(int id)
-    {
-        var userId = User.GetUserId();
-
-        var task = await _context.Tasks
-            .FirstOrDefaultAsync(t => t.Id == id && t.UserId == userId);
-
-        if (task is null)
-        {
-            return NotFound();
-        }
-
-        _context.Tasks.Remove(task);
-        await _context.SaveChangesAsync();
-
-        return NoContent();
-    }
-
-    private static TaskDto MapToDto(TaskItem task)
-    {
-        return new TaskDto
-        {
-            Id = task.Id,
-            Title = task.Title,
-            IsDone = task.IsDone,
-            CreatedAt = task.CreatedAt
-        };
-    }
+    public async Task<IActionResult> Delete(int id) =>
+        await _tasks.DeleteAsync(User.GetUserId(), id) ? NoContent() : NotFound();
 
     private static TimeZoneInfo ResolveTimeZone(string timeZoneId)
     {

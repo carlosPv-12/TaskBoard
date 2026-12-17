@@ -1,0 +1,102 @@
+<a mat-button class="back" routerLink="/tasks/list"><mat-icon>arrow_back</mat-icon> Tareas</a>
+
+@if (failed()) {
+  <div class="panel">
+    <p>No se pudo cargar la tarea.</p>
+    <button mat-stroked-button (click)="load()">Reintentar</button>
+  </div>
+} @else if (task(); as task) {
+  <div class="panel head" [style.--bar-color]="area()?.color">
+    <p class="meta">
+      <mat-icon>{{ kind()?.icon }}</mat-icon>
+      {{ kind()?.label }}
+      @if (area(); as area) { · {{ area.name }} }
+      @if (due(); as due) { · {{ due }} }
+    </p>
+    <h2>{{ task.title }}</h2>
+    <app-progress-bar [percent]="task.percent" />
+
+    @if (task.progressMode === 'Manual' && !task.isDone) {
+      <input type="range" min="0" max="100" step="5" aria-label="Porcentaje hecho"
+        [value]="task.progressPercent ?? 0" (change)="setPercent(task, $any($event.target).value)" />
+    }
+
+    <p class="meta">
+      {{ total() | duration: 'short' }}
+      @if (task.targetMinutes; as target) { de {{ target * 60 | duration: 'short' }} }
+      registrados
+    </p>
+
+    <div class="actions">
+      @if (!task.isDone) {
+        <button mat-flat-button type="button" [disabled]="busy()" (click)="toggleTimer(task)">
+          <mat-icon>{{ task.activeEntryId === null ? 'play_arrow' : 'stop' }}</mat-icon>
+          {{ task.activeEntryId === null ? 'Empezar' : 'Parar ' + (session() | duration) }}
+        </button>
+      }
+      <button mat-stroked-button type="button" (click)="edit(task)"><mat-icon>edit</mat-icon> Editar</button>
+      @if (task.url) {
+        <a mat-stroked-button [href]="task.url" target="_blank" rel="noopener noreferrer">
+          <mat-icon>open_in_new</mat-icon> Abrir
+        </a>
+      }
+    </div>
+
+    <div class="states" role="group" aria-label="Estado">
+      @for (state of states; track state.value) {
+        <button type="button" [disabled]="busy()" [attr.aria-pressed]="task.status === state.value"
+          (click)="setStatus(task, state.value)">{{ state.label }}</button>
+      }
+    </div>
+  </div>
+
+  @if (task.description) {
+    <h3>Notas</h3>
+    <div class="panel notes">{{ task.description }}</div>
+  }
+
+  @if (task.parentId === null) {
+    <h3>Pasos</h3>
+    <div class="panel list">
+      @for (subtask of task.subtasks; track subtask.id) {
+        <div class="row">
+          <label>
+            <input type="checkbox" [checked]="subtask.isDone" [disabled]="busy()" (change)="toggleSubtask(subtask)" />
+            <span [class.done]="subtask.isDone">{{ subtask.title }}</span>
+          </label>
+          <button mat-icon-button type="button" (click)="removeSubtask(subtask)"
+            [attr.aria-label]="'Eliminar ' + subtask.title">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+      }
+      <div class="row add">
+        <input #step type="text" maxlength="200" placeholder="Añadir un paso" aria-label="Nuevo paso"
+          (keydown.enter)="addSubtask(task, step)" />
+        <button mat-icon-button type="button" (click)="addSubtask(task, step)" aria-label="Añadir paso">
+          <mat-icon>add</mat-icon>
+        </button>
+      </div>
+    </div>
+  }
+
+  <h3>Tiempo registrado</h3>
+  <div class="panel list">
+    @for (entry of entries(); track entry.id) {
+      <div class="row">
+        <span>{{ entry.startedAt | date: 'EEE d MMM, HH:mm' }}</span>
+        <span class="meta">
+          @if (entry.stoppedAt) { {{ entry.durationSeconds | duration: 'short' }} } @else { en marcha }
+        </span>
+      </div>
+    } @empty {
+      <p class="meta empty">Sin tiempo registrado.</p>
+    }
+  </div>
+
+  <button mat-button class="delete" type="button" (click)="remove(task)">
+    <mat-icon>delete</mat-icon> Eliminar tarea
+  </button>
+} @else {
+  <mat-progress-bar mode="indeterminate" />
+}

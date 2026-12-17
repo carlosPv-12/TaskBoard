@@ -1,0 +1,40 @@
+.kinds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+
+  button {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 10px 12px;
+    border: 1.5px solid var(--tb-separator);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--tb-ink);
+    text-align: left;
+    cursor: pointer;
+
+    &.selected {
+      border-color: var(--tb-accent);
+      background: var(--tb-accent-soft);
+    }
+  }
+
+  .label {
+    font: 600 15px / 1.3 var(--tb-font);
+  }
+
+  .hint {
+    font: 400 12px / 1.3 var(--tb-font);
+    color: var(--tb-ink-2);
+  }
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

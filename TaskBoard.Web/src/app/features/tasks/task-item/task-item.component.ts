@@ -5,19 +5,21 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { DurationPipe } from '../../../shared/pipes/duration.pipe';
-import { Task, TimeEntry } from '../task.models';
-import { activeEntryOf, elapsedSeconds, totalSecondsOf } from '../task-time';
+import { RouterLink } from '@angular/router';
+import { todayIso } from '../../../shared/utils/local-date';
+import { Area, Task } from '../task.models';
+import { dueLabel, sessionSecondsOf, totalSecondsOf } from '../task-time';
 
 @Component({
   selector: 'app-task-item',
-  imports: [DatePipe, DurationPipe, MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule],
+  imports: [DatePipe, DurationPipe, RouterLink, MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule],
   templateUrl: './task-item.component.html',
   styleUrl: './task-item.component.scss'
 })
 export class TaskItemComponent {
   // Entradas (datos que llegan del padre)
   readonly task = input.required<Task>();
-  readonly entries = input.required<readonly TimeEntry[]>();
+  readonly area = input<Area | undefined>(undefined);
   readonly now = input.required<number>();
   readonly busy = input(false);
 
@@ -26,16 +28,16 @@ export class TaskItemComponent {
   readonly rename = output<string>();
   readonly remove = output<void>();
   readonly startTimer = output<void>();
-  readonly stopTimer = output<number>();
+  readonly stopTimer = output<void>();
 
   // Estado derivado
-  readonly activeEntry = computed(() => activeEntryOf(this.entries()));
-  readonly isRunning = computed(() => this.activeEntry() !== null);
-  readonly sessionSeconds = computed(() => {
-    const active = this.activeEntry();
-    return active ? elapsedSeconds(active, this.now()) : 0;
+  readonly isRunning = computed(() => this.task().activeEntryId !== null);
+  readonly sessionSeconds = computed(() => sessionSecondsOf(this.task(), this.now()));
+  readonly totalSeconds = computed(() => totalSecondsOf(this.task(), this.now()));
+  readonly due = computed(() => {
+    const date = this.task().dueDate;
+    return date && !this.task().isDone ? dueLabel(date, todayIso()) : null;
   });
-  readonly totalSeconds = computed(() => totalSecondsOf(this.entries(), this.now()));
 
   // Edición del título
   readonly editing = signal(false);

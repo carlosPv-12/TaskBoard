@@ -23,7 +23,11 @@ export const TASK_ROUTES: Routes = [
         providers: [provideCharts(withDefaultRegisterables())],
         loadComponent: () => import('./task-stats/task-stats.component').then(m => m.TaskStatsComponent)
       },
-      { path: '', pathMatch: 'full', redirectTo: 'list' }
+      { path: '', pathMatch: 'full', redirectTo: 'list' },
+      {
+        path: ':id',
+        loadComponent: () => import('./task-detail/task-detail.component').then(m => m.TaskDetailComponent)
+      }
     ]
   }
 ];

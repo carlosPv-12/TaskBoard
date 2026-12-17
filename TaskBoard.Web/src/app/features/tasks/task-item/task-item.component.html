@@ -39,10 +39,15 @@
         {{ task().title }}
       </span>
       <span class="meta">
-        {{ task().createdAt | date: "d MMM, HH:mm" }}
-        @if (entries().length > 0) {
+        @if (area(); as area) {
+          <span class="area-dot" [style.background]="area.color" aria-hidden="true"></span>
+          {{ area.name }}
           <span class="sep" aria-hidden="true"></span>
-          {{ entries().length }} {{ entries().length === 1 ? 'sesión' : 'sesiones' }}
+        }
+        @if (due(); as due) {
+          {{ due }}
+        } @else {
+          {{ task().createdAt | date: "d MMM, HH:mm" }}
         }
       </span>
     }
@@ -61,8 +66,8 @@
   </div>
 
   <div class="actions">
-    @if (activeEntry(); as active) {
-      <button mat-flat-button class="stop" [disabled]="busy()" (click)="stopTimer.emit(active.id)">
+    @if (isRunning()) {
+      <button mat-flat-button class="stop" [disabled]="busy()" (click)="stopTimer.emit()">
         <mat-icon>stop</mat-icon> Parar
       </button>
     } @else {
@@ -80,6 +85,10 @@
       <mat-icon>more_vert</mat-icon>
     </button>
     <mat-menu #menu="matMenu" xPosition="before">
+      <a mat-menu-item [routerLink]="['/tasks', task().id]">
+        <mat-icon>open_in_new</mat-icon>
+        <span>Ver detalle</span>
+      </a>
       <button mat-menu-item (click)="startEdit()">
         <mat-icon>edit</mat-icon>
         <span>Editar título</span>

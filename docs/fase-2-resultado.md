@@ -94,3 +94,208 @@ GO
 
 
 ```
+
+### LongTasks (bloque C): tabla y columnas nuevas, y rellena `Status` en las tareas hechas
+
+```sql
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217125650_LongTasks'
+)
+BEGIN
+    ALTER TABLE [Tasks] ADD [AreaId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217125650_LongTasks'
+)
+BEGIN
+    ALTER TABLE [Tasks] ADD [Description] nvarchar(2000) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217125650_LongTasks'
+)
+BEGIN
+    ALTER TABLE [Tasks] ADD [DueDate] date NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217125650_LongTasks'
+)
+BEGIN
+    ALTER TABLE [Tasks] ADD [ExternalKey] nvarchar(80) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217125650_LongTasks'
+)
+BEGIN
+    ALTER TABLE [Tasks] ADD [Kind] int NOT NULL DEFAULT 0;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217125650_LongTasks'
+)
+BEGIN
+    ALTER TABLE [Tasks] ADD [ParentId] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217125650_LongTasks'
+)
+BEGIN
+    ALTER TABLE [Tasks] ADD [ProgressMode] int NOT NULL DEFAULT 0;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217125650_LongTasks'
+)
+BEGIN
+    ALTER TABLE [Tasks] ADD [ProgressPercent] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217125650_LongTasks'
+)
+BEGIN
+    ALTER TABLE [Tasks] ADD [SortOrder] int NOT NULL DEFAULT 0;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217125650_LongTasks'
+)
+BEGIN
+    ALTER TABLE [Tasks] ADD [Source] int NOT NULL DEFAULT 0;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217125650_LongTasks'
+)
+BEGIN
+    ALTER TABLE [Tasks] ADD [StartDate] date NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217125650_LongTasks'
+)
+BEGIN
+    ALTER TABLE [Tasks] ADD [Status] int NOT NULL DEFAULT 0;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217125650_LongTasks'
+)
+BEGIN
+    ALTER TABLE [Tasks] ADD [TargetMinutes] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217125650_LongTasks'
+)
+BEGIN
+    ALTER TABLE [Tasks] ADD [Url] nvarchar(500) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217125650_LongTasks'
+)
+BEGIN
+    CREATE TABLE [Areas] (
+        [Id] int NOT NULL IDENTITY,
+        [UserId] int NOT NULL,
+        [Name] nvarchar(60) NOT NULL,
+        [Color] nvarchar(20) NOT NULL,
+        [Icon] nvarchar(40) NOT NULL,
+        [WeeklyGoalMinutes] int NOT NULL,
+        [SortOrder] int NOT NULL,
+        CONSTRAINT [PK_Areas] PRIMARY KEY ([Id]),
+        CONSTRAINT [FK_Areas_Users_UserId] FOREIGN KEY ([UserId]) REFERENCES [Users] ([Id]) ON DELETE CASCADE
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217125650_LongTasks'
+)
+BEGIN
+    CREATE INDEX [IX_Tasks_AreaId] ON [Tasks] ([AreaId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217125650_LongTasks'
+)
+BEGIN
+    CREATE INDEX [IX_Tasks_ParentId] ON [Tasks] ([ParentId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217125650_LongTasks'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_Tasks_UserId_ExternalKey] ON [Tasks] ([UserId], [ExternalKey]) WHERE [ExternalKey] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217125650_LongTasks'
+)
+BEGIN
+    CREATE UNIQUE INDEX [IX_Areas_UserId_Name] ON [Areas] ([UserId], [Name]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217125650_LongTasks'
+)
+BEGIN
+    ALTER TABLE [Tasks] ADD CONSTRAINT [FK_Tasks_Areas_AreaId] FOREIGN KEY ([AreaId]) REFERENCES [Areas] ([Id]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217125650_LongTasks'
+)
+BEGIN
+    ALTER TABLE [Tasks] ADD CONSTRAINT [FK_Tasks_Tasks_ParentId] FOREIGN KEY ([ParentId]) REFERENCES [Tasks] ([Id]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217125650_LongTasks'
+)
+BEGIN
+    EXEC(N'UPDATE [Tasks] SET [Status] = 3 WHERE [IsDone] = 1');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217125650_LongTasks'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261217125650_LongTasks', N'10.0.12');
+END;
+
+COMMIT;
+GO
+
+
+```

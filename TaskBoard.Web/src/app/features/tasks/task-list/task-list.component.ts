@@ -1,39 +1,36 @@
-import { Component, DestroyRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { FormBuilder, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Observable, filter, finalize, forkJoin, map, of, switchMap, tap } from 'rxjs';
+import { Observable, filter, finalize, forkJoin, switchMap, tap } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { DurationPipe } from '../../../shared/pipes/duration.pipe';
 import {
   ConfirmDialogComponent,
   ConfirmDialogData
 } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { todayIso } from '../../../shared/utils/local-date';
+import { TaskCardComponent } from '../task-card/task-card.component';
+import { TaskDialogComponent, TaskDialogData } from '../task-dialog/task-dialog.component';
 import { TaskItemComponent } from '../task-item/task-item.component';
 import { TaskService } from '../task.service';
-import { Task, TaskStatusFilter, TimeEntry } from '../task.models';
-import { activeEntryOf, totalSecondsOf } from '../task-time';
+import { Area, CreateTaskRequest, Task } from '../task.models';
+import { totalSecondsOf } from '../task-time';
 
-const EMPTY_ENTRIES: readonly TimeEntry[] = [];
+/** 'all', 'today', 'long' o el id de un área. */
+type Filter = 'all' | 'today' | 'long' | number;
 
 @Component({
   selector: 'app-task-list',
   imports: [
-    ReactiveFormsModule,
-    MatFormFieldModule,
-    MatInputModule,
     MatButtonModule,
     MatIconModule,
-    MatButtonToggleModule,
     MatProgressBarModule,
     DurationPipe,
+    TaskCardComponent,
     TaskItemComponent
   ],
   templateUrl: './task-list.component.html',
@@ -44,49 +41,46 @@ export class TaskListComponent {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly fb = inject(FormBuilder);
-
-  /** Directiva del <form>: resetForm() limpia valores, "touched" Y el estado "submitted". */
-  private readonly formDir = viewChild.required(FormGroupDirective);
 
   // ── Estado ──────────────────────────────────────────────
   readonly tasks = signal<Task[]>([]);
-  readonly entriesByTask = signal<Record<number, readonly TimeEntry[]>>({});
+  readonly areas = signal<Area[]>([]);
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
-  readonly creating = signal(false);
   readonly busyIds = signal<ReadonlySet<number>>(new Set());
-  readonly statusFilter = signal<TaskStatusFilter>('all');
+  readonly filter = signal<Filter>('all');
+  readonly showDone = signal(false);
   readonly now = signal(Date.now());
 
-  readonly createForm = this.fb.nonNullable.group({
-    title: ['', [Validators.required, Validators.minLength(3)]]
-  });
-
   // ── Estado derivado ────────────────────────────────────
+  private readonly areaById = computed(() => new Map(this.areas().map(a => [a.id, a])));
   readonly pendingCount = computed(() => this.tasks().filter(t => !t.isDone).length);
-  readonly doneCount = computed(() => this.tasks().length - this.pendingCount());
-
-  readonly runningCount = computed(
-    () => Object.values(this.entriesByTask()).filter(list => activeEntryOf(list) !== null).length
-  );
-
+  readonly runningCount = computed(() => this.tasks().filter(isRunning).length);
   readonly totalTrackedSeconds = computed(() =>
-    Object.values(this.entriesByTask()).reduce((sum, list) => sum + totalSecondsOf(list, this.now()), 0)
+    this.tasks().reduce((sum, t) => sum + totalSecondsOf(t, this.now()), 0)
   );
 
-  readonly visibleTasks = computed(() => {
-    const status = this.statusFilter();
+  private readonly filtered = computed(() => {
+    const selected = this.filter();
+    const today = todayIso();
     return this.tasks()
-      .filter(t => status === 'all' || (status === 'pending' ? !t.isDone : t.isDone))
-      .sort((a, b) => Number(a.isDone) - Number(b.isDone) || b.createdAt.localeCompare(a.createdAt));
+      .filter(task => {
+        if (selected === 'all') return true;
+        if (selected === 'long') return task.kind !== 'Simple';
+        // Hoy: lo que vence hoy o está atrasado, y lo que está en marcha
+        if (selected === 'today') return isRunning(task) || (task.dueDate !== null && task.dueDate <= today);
+        return task.areaId === selected;
+      })
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   });
+
+  readonly longTasks = computed(() => this.filtered().filter(t => !t.isDone && t.kind !== 'Simple'));
+  readonly simpleTasks = computed(() => this.filtered().filter(t => !t.isDone && t.kind === 'Simple'));
+  readonly doneTasks = computed(() => this.filtered().filter(t => t.isDone));
 
   readonly emptyMessage = computed(() => {
-    if (this.tasks().length === 0) return 'Aún no tienes tareas. Crea la primera arriba.';
-    return this.statusFilter() === 'done'
-      ? 'Todavía no has completado ninguna tarea.'
-      : '¡Todo hecho! No tienes tareas pendientes.';
+    if (this.tasks().length === 0) return 'Aún no tienes tareas. Crea la primera.';
+    return this.filter() === 'today' ? 'Nada pendiente para hoy.' : 'No hay nada pendiente aquí.';
   });
 
   constructor() {
@@ -106,22 +100,12 @@ export class TaskListComponent {
     this.loading.set(true);
     this.loadError.set(null);
 
-    this.taskService
-      .getAll()
-      .pipe(
-        switchMap(tasks =>
-          tasks.length === 0
-            ? of({ tasks, entries: [] as TimeEntry[][] })
-            : forkJoin(tasks.map(t => this.taskService.getTimeEntries(t.id))).pipe(
-                map(entries => ({ tasks, entries }))
-              )
-        ),
-        takeUntilDestroyed(this.destroyRef)
-      )
+    forkJoin({ tasks: this.taskService.getAll(), areas: this.taskService.getAreas() })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: ({ tasks, entries }) => {
+        next: ({ tasks, areas }) => {
           this.tasks.set(tasks);
-          this.entriesByTask.set(Object.fromEntries(tasks.map((t, i) => [t.id, entries[i]])));
+          this.areas.set(areas);
           this.loading.set(false);
         },
         error: () => {
@@ -131,74 +115,49 @@ export class TaskListComponent {
       });
   }
 
-  entriesFor(taskId: number): readonly TimeEntry[] {
-    return this.entriesByTask()[taskId] ?? EMPTY_ENTRIES;
+  area(task: Task): Area | undefined {
+    return task.areaId === null ? undefined : this.areaById().get(task.areaId);
   }
 
   // ── Acciones ────────────────────────────────────────────
   create(): void {
-    const title = this.createForm.controls.title.value.trim();
-    if (this.createForm.invalid || title.length < 3) {
-      this.createForm.markAllAsTouched();
-      return;
-    }
-
-    this.creating.set(true);
-    this.taskService
-      .create({ title })
-      .pipe(finalize(() => this.creating.set(false)))
+    const selected = this.filter();
+    this.dialog
+      .open<TaskDialogComponent, TaskDialogData, CreateTaskRequest>(TaskDialogComponent, {
+        width: '460px',
+        data: { areas: this.areas(), areaId: typeof selected === 'number' ? selected : null }
+      })
+      .afterClosed()
+      .pipe(
+        filter((request): request is CreateTaskRequest => request !== undefined),
+        switchMap(request => this.taskService.create(request))
+      )
       .subscribe({
-        next: task => {
-          this.tasks.update(list => [task, ...list]);
-          this.setEntries(task.id, []);
-          this.formDir().resetForm();
-          if (this.statusFilter() === 'done') this.statusFilter.set('all');
-        },
-        error: () => this.notify('No se pudo crear la tarea.')
+        next: task => this.tasks.update(list => [task, ...list]),
+        error: (error: HttpErrorResponse) => this.notify(error.error?.error ?? 'No se pudo crear la tarea.')
       });
   }
 
   toggleDone(task: Task): void {
-    const updated: Task = { ...task, isDone: !task.isDone };
-    const active = activeEntryOf(this.entriesFor(task.id));
-
-    // Si se completa con el cronómetro en marcha, primero se para
-    const stopFirst$: Observable<unknown> =
-      updated.isDone && active ? this.stopAndRefresh(task.id, active.id) : of(null);
-
-    this.replaceTask(updated); // actualización optimista
-    this.setBusy(task.id, true);
-
-    stopFirst$
-      .pipe(
-        switchMap(() => this.taskService.update(task.id, { title: task.title, isDone: updated.isDone })),
-        finalize(() => this.setBusy(task.id, false))
-      )
-      .subscribe({
-        error: () => {
-          this.replaceTask(task); // revertir
-          this.notify('No se pudo actualizar la tarea.');
-        }
-      });
+    const request = { title: task.title, isDone: !task.isDone };
+    this.run(task, this.taskService.update(task.id, request), 'No se pudo actualizar la tarea.');
   }
 
   rename(task: Task, title: string): void {
-    this.replaceTask({ ...task, title });
-    this.setBusy(task.id, true);
+    const request = { title, isDone: task.isDone };
+    this.run(task, this.taskService.update(task.id, request), 'No se pudo renombrar la tarea.');
+  }
 
-    this.taskService
-      .update(task.id, { title, isDone: task.isDone })
-      .pipe(finalize(() => this.setBusy(task.id, false)))
-      .subscribe({
-        error: () => {
-          this.replaceTask(task);
-          this.notify('No se pudo renombrar la tarea.');
-        }
-      });
+  startTimer(task: Task): void {
+    this.run(task, this.taskService.startTimer(task.id), 'No se pudo iniciar el cronómetro.');
+  }
+
+  stopTimer(task: Task): void {
+    this.run(task, this.taskService.stopTimer(task.id, task.activeEntryId!), 'No se pudo parar el cronómetro.');
   }
 
   remove(task: Task): void {
-    const hasTime = totalSecondsOf(this.entriesFor(task.id), Date.now()) > 0;
+    const hasTime = totalSecondsOf(task, Date.now()) > 0;
 
     this.dialog
       .open<ConfirmDialogComponent, ConfirmDialogData, boolean>(ConfirmDialogComponent, {
@@ -213,73 +172,30 @@ export class TaskListComponent {
         }
       })
       .afterClosed()
-      .pipe(
-        filter(confirmed => confirmed === true),
-        tap(() => this.setBusy(task.id, true)),
-        switchMap(() => this.taskService.delete(task.id)),
-        finalize(() => this.setBusy(task.id, false))
-      )
-      .subscribe({
-        next: () => {
-          this.tasks.update(list => list.filter(t => t.id !== task.id));
-          this.entriesByTask.update(({ [task.id]: _removed, ...rest }) => rest);
-          this.notify('Tarea eliminada');
-        },
-        error: () => this.notify('No se pudo eliminar la tarea.')
-      });
-  }
-
-  startTimer(task: Task): void {
-    this.setBusy(task.id, true);
-
-    this.taskService
-      .startTimer(task.id)
-      .pipe(
-        switchMap(() => this.taskService.getTimeEntries(task.id)),
-        finalize(() => this.setBusy(task.id, false))
-      )
-      .subscribe({
-        next: entries => this.setEntries(task.id, entries),
-        error: (error: HttpErrorResponse) =>
-          this.notify(error.error?.error ?? 'No se pudo iniciar el cronómetro.')
-      });
-  }
-
-  stopTimer(task: Task, entryId: number): void {
-    this.setBusy(task.id, true);
-
-    this.stopAndRefresh(task.id, entryId)
-      .pipe(finalize(() => this.setBusy(task.id, false)))
-      .subscribe({
-        error: (error: HttpErrorResponse) =>
-          this.notify(error.error?.error ?? 'No se pudo parar el cronómetro.')
-      });
+      .pipe(filter(confirmed => confirmed === true))
+      .subscribe(() => this.run(task, this.taskService.delete(task.id), 'No se pudo eliminar la tarea.'));
   }
 
   // ── Utilidades privadas ─────────────────────────────────
-  private stopAndRefresh(taskId: number, entryId: number): Observable<TimeEntry[]> {
-    return this.taskService.stopTimer(taskId, entryId).pipe(
-      switchMap(() => this.taskService.getTimeEntries(taskId)),
-      tap(entries => this.setEntries(taskId, entries))
-    );
-  }
-
-  private replaceTask(task: Task): void {
-    this.tasks.update(list => list.map(t => (t.id === task.id ? task : t)));
-  }
-
-  private setEntries(taskId: number, entries: readonly TimeEntry[]): void {
-    this.entriesByTask.update(map => ({ ...map, [taskId]: entries }));
+  /** Hace el cambio y vuelve a pedir la lista: el % y los tiempos los calcula el servidor. */
+  private run(task: Task, action$: Observable<unknown>, failure: string): void {
+    this.setBusy(task.id, true);
+    action$
+      .pipe(
+        switchMap(() => this.taskService.getAll()),
+        tap(tasks => this.tasks.set(tasks)),
+        finalize(() => this.setBusy(task.id, false))
+      )
+      .subscribe({
+        error: (error: HttpErrorResponse) => this.notify(error.error?.error ?? failure)
+      });
   }
 
   private setBusy(taskId: number, busy: boolean): void {
     this.busyIds.update(current => {
       const next = new Set(current);
-      if (busy) {
-        next.add(taskId);
-      } else {
-        next.delete(taskId);
-      }
+      if (busy) next.add(taskId);
+      else next.delete(taskId);
       return next;
     });
   }
@@ -287,4 +203,8 @@ export class TaskListComponent {
   private notify(message: string): void {
     this.snackBar.open(message, 'Cerrar', { duration: 4000 });
   }
+}
+
+function isRunning(task: Task): boolean {
+  return task.activeEntryId !== null || task.subtasks.some(s => s.activeEntryId !== null);
 }

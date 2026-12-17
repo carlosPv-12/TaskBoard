@@ -56,7 +56,20 @@ if (!(await call(token, '/exercises/auto-classify?dryRun=true', 'POST')).data?.l
   await call(token, '/exercises', 'POST', { name: 'Flexiones de prueba', muscleGroup: 'Pecho', type: 'Strength' });
 }
 
+// Una tarea larga con pasos y área, para ver las tarjetas y el detalle
+let longTask = (await call(token, '/tasks')).data?.find(t => t.kind !== 'Simple');
+if (!longTask) {
+  const areas = (await call(token, '/areas')).data;
+  longTask = (await call(token, '/tasks', 'POST', {
+    title: 'Curso de prueba con un título bastante largo para comprobar que no desborda', kind: 'Course',
+    areaId: areas[0].id, targetMinutes: 2400, dueDate: '2027-03-01', url: 'https://example.com/curso',
+    description: 'Notas de prueba'
+  })).data;
+  await call(token, '/tasks', 'POST', { title: 'Módulo uno', parentId: longTask.id });
+}
+
 const screens = [
+  ['tareas-detalle', `/tasks/${longTask.id}`],
   ['tareas', '/tasks/list'], ['tareas-estadisticas', '/tasks/stats'],
   ['habitos', '/habits/week'], ['habitos-estadisticas', '/habits/stats'],
   ['gym-entreno', '/gym/today'], ['gym-calendario', '/gym/calendar'], ['gym-rutinas', '/gym/routines'], ['gym-ejercicios', '/gym/exercises'],
@@ -73,6 +86,10 @@ const screens = [
 // Diálogos y pantallas que se abren con un clic: [nombre, url, función que abre]
 const text = (re) => (p) => p.getByRole('button', { name: re }).first().click();
 const dialogs = [
+  ['dialogo-tarea-nueva', '/tasks/list', async p => {
+    await p.getByRole('button', { name: /nueva tarea/i }).click();
+    await p.getByRole('radio', { name: /curso/i }).click();
+  }],
   ['dialogo-medicion', '/settings/body', p => p.locator('button.add').first().click()],
   ['dialogo-terminar-entreno', `/gym/sessions/${active?.id}`, p => p.locator('.finish-btn').click()],
   ['dialogo-ejercicio-editar', '/gym/exercises', async p => {

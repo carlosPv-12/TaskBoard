@@ -61,13 +61,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     }
 }
 
-public class McpServerTests : IDisposable
+public sealed class McpClientHelper(ApiFactory app)
 {
-    private readonly ApiFactory _app = new();
-
-    public void Dispose() => _app.Dispose();
-
-    private async Task<HttpResponseMessage> PostAsync(string? token, string method, object? args = null, string? origin = null)
+    public async Task<HttpResponseMessage> PostAsync(string? token, string method, object? args = null, string? origin = null)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, "/mcp")
         {
@@ -77,11 +73,11 @@ public class McpServerTests : IDisposable
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
         if (token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         if (origin is not null) request.Headers.Add("Origin", origin);
-        return await _app.CreateClient().SendAsync(request);
+        return await app.CreateClient().SendAsync(request);
     }
 
     /// <summary>La respuesta llega como JSON o como un evento SSE ("data: {...}").</summary>
-    private static async Task<JsonElement> ResultAsync(HttpResponseMessage response)
+    public static async Task<JsonElement> ResultAsync(HttpResponseMessage response)
     {
         response.EnsureSuccessStatusCode();
         var body = await response.Content.ReadAsStringAsync();
@@ -91,12 +87,25 @@ public class McpServerTests : IDisposable
         return result;
     }
 
-    private async Task<(bool IsError, string Text)> CallAsync(string token, string tool, object? args = null)
+    public async Task<(bool IsError, string Text)> CallAsync(string token, string tool, object? args = null)
     {
         var result = await ResultAsync(await PostAsync(token, "tools/call", new { name = tool, arguments = args ?? new { } }));
         var isError = result.TryGetProperty("isError", out var e) && e.GetBoolean();
         return (isError, result.GetProperty("content")[0].GetProperty("text").GetString()!);
     }
+}
+
+public class McpServerTests : IDisposable
+{
+    private readonly ApiFactory _app = new();
+
+    public void Dispose() => _app.Dispose();
+
+    private Task<HttpResponseMessage> PostAsync(string? token, string method, object? args = null, string? origin = null) =>
+        new McpClientHelper(_app).PostAsync(token, method, args, origin);
+
+    private Task<(bool IsError, string Text)> CallAsync(string token, string tool, object? args = null) =>
+        new McpClientHelper(_app).CallAsync(token, tool, args);
 
     [Fact]
     public async Task Without_a_valid_token_is_401_and_a_foreign_origin_is_403()
@@ -127,7 +136,7 @@ public class McpServerTests : IDisposable
     public async Task Every_tool_is_listed_with_title_and_declares_a_scope()
     {
         var (_, token) = await _app.UserWithTokenAsync(ApiScopes.GymRead);
-        var tools = (await ResultAsync(await PostAsync(token, "tools/list"))).GetProperty("tools").EnumerateArray().ToList();
+        var tools = (await McpClientHelper.ResultAsync(await PostAsync(token, "tools/list"))).GetProperty("tools").EnumerateArray().ToList();
         var scopes = _app.Services.GetRequiredService<ToolGate>().Scopes;
 
         Assert.Equal(scopes.Keys.Order(), tools.Select(t => t.GetProperty("name").GetString()!).Order());
@@ -185,5 +194,38 @@ public class McpServerTests : IDisposable
         Assert.True(isError);
         Assert.DoesNotContain("Exception", text);
         Assert.DoesNotContain("System.", text);
+    }
+}
+
+public class McpTaskToolTests : IDisposable
+{
+    private readonly ApiFactory _app = new();
+
+    public void Dispose() => _app.Dispose();
+
+    [Fact]
+    public async Task Saving_twice_with_the_same_key_updates_instead_of_duplicating()
+    {
+        var (userId, token) = await _app.UserWithTokenAsync(ApiScopes.TasksRead, ApiScopes.TasksWrite);
+        var mcp = new McpClientHelper(_app);
+
+        var first = await mcp.CallAsync(token, "tareas_guardar", new
+        {
+            externalKey = "plan:cs50p", titulo = "CS50P", tipo = "curso", area = "programacion",
+            subtareas = new[] { new { titulo = "Semana 0" }, new { titulo = "Semana 1" } }
+        });
+        Assert.False(first.IsError, first.Text);
+
+        var second = await mcp.CallAsync(token, "tareas_guardar",
+            new { externalKey = "plan:cs50p", subtareas = new[] { new { titulo = "semana 0" } } });
+        Assert.False(second.IsError, second.Text);
+        var progress = await mcp.CallAsync(token, "tareas_progreso",
+            new { externalKey = "plan:cs50p", subtareaHecha = "Semana 0" });
+        Assert.Contains("\"porcentaje\":50", progress.Text);
+
+        using var scope = _app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.Equal(3, db.Tasks.Count(t => t.UserId == userId));
+        Assert.Equal(8, db.Areas.Count(a => a.UserId == userId));
     }
 }
