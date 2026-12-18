@@ -255,3 +255,8 @@ Workflow `.github/workflows/desplegar.yml` y pasos en el README («Despliegue au
 
 ## 2026-12-18 · fix/fase-2-3 · cierre
 `dotnet test` 168/168 (antes 150); `test:mobile` 47 comprobaciones por ancho (360/390/412) sin fallos; `offline-gym.mjs` correcto. APK **1.6 (versionCode 7)** de release, firmado con tu certificado (SHA-256 `35a06fd3…c764af`), compilado, **sin publicar**. **Parado antes de desplegar.**
+
+## 2026-12-18 · Fase 2.3 fusionada en main
+- Fusionada sin fast-forward. El despliegue automático queda **solo con pruebas**: los secretos `COOLIFY_*` no se crean.
+- **Pendiente de plataforma:** el panel de Coolify necesita un dominio con HTTPS para que GitHub pueda llamar a su API. Cuando lo tenga, seguir el README («Despliegue automático»).
+- APK 1.6 compilado y **sin publicar**.
