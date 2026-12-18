@@ -4,6 +4,7 @@ import { filter } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../core/auth/auth.service';
+import { UpdateService } from '../../core/update/update.service';
 import { NotificationService } from '../../core/notifications/notification.service';
 import { NotificationSettingsService } from '../../core/notifications/notification-settings.service';
 import {
@@ -23,6 +24,13 @@ export class SettingsComponent {
   private readonly notifications = inject(NotificationService);
   private readonly notificationSettings = inject(NotificationSettingsService);
   private readonly dialog = inject(MatDialog);
+  protected readonly updates = inject(UpdateService);
+
+  /** «TaskBoard 1.5 (6)» en la app; «TaskBoard 1.6 · web» en el navegador. */
+  protected readonly versionText = computed(() => {
+    const { name, code } = this.updates.installed();
+    return code === null ? `TaskBoard ${name} · web` : `TaskBoard ${name} (${code})`;
+  });
 
   /** Inicial del email para el avatar. */
   protected readonly initial = computed(() => (this.auth.email() ?? '?').charAt(0).toUpperCase());

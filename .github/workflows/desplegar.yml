@@ -1,0 +1,70 @@
+# Al hacer push a main: pruebas y, si pasan, despliegue en Coolify (primero la API, luego la web).
+# Sin los secretos de Coolify solo ejecuta las pruebas: no despliega nada. Pasos en README, «Despliegue automático».
+name: Pruebas y despliegue
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: despliegue-${{ github.ref }}
+  cancel-in-progress: false   # un despliegue empezado no se corta a medias
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test TaskBoard.Api.Tests --configuration Release
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: TaskBoard.Web/package-lock.json
+      - run: npm ci
+        working-directory: TaskBoard.Web
+      - run: npx ng build
+        working-directory: TaskBoard.Web
+
+  desplegar:
+    needs: pruebas
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      COOLIFY_URL: ${{ secrets.COOLIFY_URL }}
+      COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+      API_UUID: ${{ secrets.COOLIFY_API_UUID }}
+      WEB_UUID: ${{ secrets.COOLIFY_WEB_UUID }}
+    steps:
+      - name: Desplegar la API y, cuando termine bien, la web
+        run: |
+          if [ -z "$COOLIFY_URL" ] || [ -z "$COOLIFY_TOKEN" ] || [ -z "$API_UUID" ] || [ -z "$WEB_UUID" ]; then
+            echo "Faltan los secretos de Coolify: no se despliega (las pruebas sí han pasado)."
+            exit 0
+          fi
+
+          deploy() {  # $1 = uuid del recurso; espera a que el despliegue termine
+            local started id status
+            started=$(curl -fsS -H "Authorization: Bearer $COOLIFY_TOKEN" "$COOLIFY_URL/api/v1/deploy?uuid=$1&force=false")
+            id=$(echo "$started" | jq -r '.deployments[0].deployment_uuid')
+            [ -n "$id" ] && [ "$id" != "null" ] || { echo "Coolify no devolvió el despliegue: $started"; exit 1; }
+            echo "Despliegue $id en marcha"
+            for _ in $(seq 1 90); do   # hasta 15 minutos
+              sleep 10
+              status=$(curl -fsS -H "Authorization: Bearer $COOLIFY_TOKEN" "$COOLIFY_URL/api/v1/deployments/$id" | jq -r '.status')
+              echo "  estado: $status"
+              case "$status" in
+                finished) return 0 ;;
+                failed|cancelled*|error) echo "El despliegue $id ha fallado"; exit 1 ;;
+              esac
+            done
+            echo "El despliegue $id no terminó en 15 minutos"; exit 1
+          }
+
+          echo "== API =="; deploy "$API_UUID"
+          echo "== Web =="; deploy "$WEB_UUID"

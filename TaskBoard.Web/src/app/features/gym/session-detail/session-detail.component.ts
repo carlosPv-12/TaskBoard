@@ -198,9 +198,15 @@ export class SessionDetailComponent {
         finalize(() => this.finishing.set(false))
       )
       .subscribe({
-        next: () => {
+        next: summary => {
           this.rest.stop();
           this.active.set(null);
+          if (summary === null) {
+            // Sin conexión: queda en el móvil y se envía solo; el resumen llegará después
+            this.notify('Entreno guardado en el móvil. Se enviará al volver la conexión.');
+            void this.router.navigate(['/gym']);
+            return;
+          }
           void this.router.navigate(['/gym/sessions', session.id, 'summary']);
           if (session.date === todayIso()) this.dayPrompts.afterWorkout(session.routines.map(r => r.id));
         },

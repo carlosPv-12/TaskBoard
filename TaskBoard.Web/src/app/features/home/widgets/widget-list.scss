@@ -19,7 +19,7 @@ a[mat-flat-button], a[mat-stroked-button], button[mat-flat-button], button[mat-s
 .big small { font-size: 16px; color: var(--tb-ink-2); }
 .more { font: 500 13px / 1 var(--tb-font); color: var(--tb-accent); }
 
-.note {
+.note, .deload {
   padding: 8px 12px;
   border-radius: 10px;
   background: var(--tb-accent-soft);

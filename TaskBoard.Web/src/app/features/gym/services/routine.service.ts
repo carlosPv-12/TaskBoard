@@ -1,6 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { cachedGet } from '../../../core/offline/durable-json';
+import { ROUTINES_KEY } from '../offline/offline-gym.service';
 import { environment } from '../../../../environments/environment';
 import { CreateRoutineRequest, Routine, UpdateRoutineRequest } from '../models/routine.models';
 
@@ -10,7 +12,7 @@ export class RoutineService {
   private readonly baseUrl = `${environment.apiUrl}/Routines`;
 
   getAll(): Observable<Routine[]> {
-    return this.http.get<Routine[]>(this.baseUrl);
+    return cachedGet(ROUTINES_KEY, this.http.get<Routine[]>(this.baseUrl));
   }
 
   create(request: CreateRoutineRequest): Observable<Routine> {

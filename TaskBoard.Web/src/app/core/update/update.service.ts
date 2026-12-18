@@ -19,9 +19,14 @@ export class UpdateService {
   private dismissed = 0;
 
   readonly available = signal<AppVersion | null>(null);
+  /** Hay un APK más nuevo aunque se haya pulsado «Ahora no» (lo usa Ajustes). */
+  readonly newer = signal<AppVersion | null>(null);
+  /** La versión instalada: la del APK en Android; la de la compilación en el navegador. */
+  readonly installed = signal<{ name: string; code: number | null }>({ name: environment.version, code: null });
+  readonly isNative = Capacitor.isNativePlatform();
 
   init(): void {
-    if (!Capacitor.isNativePlatform()) return;
+    if (!this.isNative) return;
     void this.check();
     // La app puede pasar días abierta en segundo plano
     void App.addListener('appStateChange', ({ isActive }) => {
@@ -37,7 +42,7 @@ export class UpdateService {
 
   /** La descarga la hace el navegador del móvil. */
   download(): void {
-    const url = this.available()?.url;
+    const url = (this.available() ?? this.newer())?.url;
     if (url?.startsWith('https://')) window.open(url, '_blank');
   }
 
@@ -47,8 +52,10 @@ export class UpdateService {
         firstValueFrom(this.http.get<AppVersion>(`${environment.apiUrl}/app/version`)),
         App.getInfo()
       ]);
-      const newer = latest.versionCode > Number(info.build) && latest.versionCode !== this.dismissed;
-      this.available.set(newer ? latest : null);
+      this.installed.set({ name: info.version, code: Number(info.build) });
+      const isNewer = latest.versionCode > Number(info.build);
+      this.newer.set(isNewer ? latest : null);
+      this.available.set(isNewer && latest.versionCode !== this.dismissed ? latest : null);
     } catch {
       // Sin conexión: ya se mirará la próxima vez
     }

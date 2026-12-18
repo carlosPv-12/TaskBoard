@@ -11,6 +11,8 @@ import { NativeService } from './core/native/native.service';
 import { NotificationService } from './core/notifications/notification.service';
 import { BrainService } from './features/brain/brain.service';
 import { UpdateService } from './core/update/update.service';
+import { ConnectivityService } from './core/offline/connectivity.service';
+import { OfflineGymService } from './features/gym/offline/offline-gym.service';
 import { CaptureQueueService } from './features/brain/capture-queue.service';
 import { ActiveSessionService } from './features/gym/services/active-session.service';
 import { TimerWatchService } from './features/time/timer-watch.service';
@@ -40,6 +42,8 @@ export class App {
   protected readonly brain = inject(BrainService);
   private readonly sheet = inject(MatBottomSheet);
   protected readonly updates = inject(UpdateService);
+  protected readonly connectivity = inject(ConnectivityService);
+  protected readonly offlineGym = inject(OfflineGymService);
   private readonly document = inject(DOCUMENT);
 
   protected readonly navItems: NavItem[] = [

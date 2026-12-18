@@ -1,6 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { cachedGet } from '../../../core/offline/durable-json';
+import { CATALOG_KEY } from '../offline/offline-gym.service';
 import { environment } from '../../../../environments/environment';
 import {
   CreateExerciseRequest,
@@ -16,7 +18,7 @@ export class ExerciseService {
   private readonly baseUrl = `${environment.apiUrl}/Exercises`;
 
   getAll(): Observable<Exercise[]> {
-    return this.http.get<Exercise[]>(this.baseUrl);
+    return cachedGet(CATALOG_KEY, this.http.get<Exercise[]>(this.baseUrl));
   }
 
   overview(): Observable<ExerciseOverview[]> {

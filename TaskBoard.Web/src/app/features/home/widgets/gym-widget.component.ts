@@ -29,7 +29,7 @@ import { HomeWidget, WidgetPendingComponent } from './home-widget';
       @if (size() !== 'S') {
         <div class="stats">
           <span><strong>{{ data.weekSessions }}/{{ data.weeklyTarget }}</strong>esta semana</span>
-          <span><strong>{{ data.streakWeeks }}</strong>{{ data.streakWeeks === 1 ? 'semana seguida' : 'semanas seguidas' }}</span>
+          <span><strong>{{ data.streakWeeks }}</strong>{{ streakLabel(data) }}</span>
         </div>
       }
       @if (size() === 'L') {
@@ -61,6 +61,11 @@ export class GymWidgetComponent extends HomeWidget<GymData> {
   private readonly sessions = inject(WorkoutSessionService);
   private readonly activeSession = inject(ActiveSessionService);
   private readonly router = inject(Router);
+
+  protected streakLabel(data: GymData): string {
+    const one = data.streakWeeks === 1;
+    return data.streakUnit === 'days' ? (one ? 'día seguido' : 'días seguidos') : one ? 'semana seguida' : 'semanas seguidas';
+  }
 
   protected start(routineId: number): void {
     this.busy.set(true);

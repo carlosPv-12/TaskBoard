@@ -9,7 +9,8 @@ public static class HabitAutoCheck
 {
     public const string DefaultHabitName = "Gimnasio";
 
-    public static async Task MarkAsync(AppDbContext context, int userId, DateOnly date)
+    /// <summary>El hábito del gimnasio: el elegido en Ajustes o, sin elegir, el llamado «Gimnasio». Null si no hay.</summary>
+    public static async Task<Habit?> FindAsync(AppDbContext context, int userId, bool track = false)
     {
         var configured = await context.UserProfiles
             .Where(p => p.UserId == userId)
@@ -17,15 +18,20 @@ public static class HabitAutoCheck
             .FirstOrDefaultAsync();
 
         // 0 = el usuario no quiere que se marque ninguno
-        if (configured == 0) return;
+        if (configured == 0) return null;
 
+        var habits = track ? context.Habits : context.Habits.AsNoTracking();
         var habit = configured is > 0
-            ? await context.Habits.FirstOrDefaultAsync(h => h.Id == configured && h.UserId == userId)
+            ? await habits.FirstOrDefaultAsync(h => h.Id == configured && h.UserId == userId)
             : null;
 
-        habit ??= (await context.Habits.Where(h => h.UserId == userId).ToListAsync())
+        return habit ?? (await habits.Where(h => h.UserId == userId).ToListAsync())
             .FirstOrDefault(h => string.Equals(h.Name.Trim(), DefaultHabitName, StringComparison.OrdinalIgnoreCase));
+    }
 
+    public static async Task MarkAsync(AppDbContext context, int userId, DateOnly date)
+    {
+        var habit = await FindAsync(context, userId, track: true);
         if (habit is null) return;
 
         var log = await context.HabitLogs.FirstOrDefaultAsync(l => l.HabitId == habit.Id && l.Date == date);

@@ -54,6 +54,15 @@
 }
 
 <main class="content" [class.with-tabbar]="auth.isAuthenticated()" [class.with-fab]="brain.connected()">
+  @if (auth.isAuthenticated() && (connectivity.offline() || offlineGym.notice())) {
+    <div class="offline-notice" role="status">
+      <mat-icon>cloud_off</mat-icon>
+      <span>{{ offlineGym.notice()?.text ?? 'Sin conexión · el entreno se guarda en el móvil' }}</span>
+      @if (offlineGym.notice()?.retry) {
+        <button mat-button type="button" (click)="offlineGym.retry()">Reintentar</button>
+      }
+    </div>
+  }
   @if (updates.available(); as update) {
     <div class="update" role="status">
       <span>Hay una versión nueva{{ update.versionName ? ' (' + update.versionName + ')' : '' }}</span>

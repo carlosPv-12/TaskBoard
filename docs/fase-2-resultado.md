@@ -827,3 +827,39 @@ END;
 COMMIT;
 GO
 ```
+
+
+### WorkoutClientId (fix 2-3, entrenos sin conexión): solo una columna y un índice nuevos
+
+```sql
+Build started...
+Build succeeded.
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218104045_WorkoutClientId'
+)
+BEGIN
+    ALTER TABLE [WorkoutSessions] ADD [ClientId] nvarchar(40) NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218104045_WorkoutClientId'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_WorkoutSessions_UserId_ClientId] ON [WorkoutSessions] ([UserId], [ClientId]) WHERE [ClientId] IS NOT NULL');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218104045_WorkoutClientId'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261218104045_WorkoutClientId', N'10.0.12');
+END;
+
+COMMIT;
+GO
+```

@@ -40,7 +40,25 @@ public static class GymStatsService
             });
         }
 
-        result.StreakWeeks = Streak(sessions.Select(s => s.Date), thisWeek);
+        // La racha es la del hábito del gimnasio (mismo objetivo semanal y mismos días marcados): si no
+        // coincidieran, la app daría dos rachas distintas para lo mismo. Sin hábito, se cuentan los entrenos.
+        if (await HabitAutoCheck.FindAsync(context, userId) is { } habit)
+        {
+            var done = await context.HabitLogs.AsNoTracking()
+                .Where(l => l.HabitId == habit.Id && l.Completed)
+                .Select(l => l.Date)
+                .ToListAsync();
+            var created = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(
+                DateTime.SpecifyKind(habit.CreatedAt, DateTimeKind.Utc), MadridClock.Zone));
+            var progress = HabitProgress.Calculate(habit.TimesPerWeek, created, today, done.ToHashSet());
+            result.WeeklyTarget = Math.Clamp(habit.TimesPerWeek, 1, 7);
+            result.StreakWeeks = progress.CurrentStreak;
+            result.StreakUnit = progress.StreakUnit;
+        }
+        else
+        {
+            result.StreakWeeks = Streak(sessions.Select(s => s.Date), thisWeek);
+        }
 
         var durations = sessions.Where(s => s.Date >= firstWeek && s.DurationMinutes is > 0).ToList();
         result.AverageDurationMinutes = durations.Count == 0
@@ -61,7 +79,8 @@ public static class GymStatsService
     /// <summary>Semanas seguidas con al menos WeeklyTarget entrenos. La semana en curso solo suma si ya llega.</summary>
     public static int Streak(IEnumerable<DateOnly> sessionDates, DateOnly currentWeekStart)
     {
-        var perWeek = sessionDates.GroupBy(GymMath.WeekStart).ToDictionary(g => g.Key, g => g.Count());
+        // Dos entrenos el mismo día cuentan como un día, igual que en un hábito
+        var perWeek = sessionDates.Distinct().GroupBy(GymMath.WeekStart).ToDictionary(g => g.Key, g => g.Count());
 
         var streak = 0;
         var week = currentWeekStart;

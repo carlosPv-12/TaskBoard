@@ -97,12 +97,44 @@ Descarga: `https://taskboard.capeva26.com/api/app/download/taskboard.apk`. Al ab
 
 **Deshacer una publicación** (no hay endpoint): por SSH, borra `release.json` del volumen; entonces se puede volver a publicar. Los móviles que ya instalaron esa versión necesitan una con `versionCode` mayor.
 
+## Despliegue automático (Coolify)
+
+Cada push a `main` ejecuta `.github/workflows/desplegar.yml`: pasa las pruebas (`dotnet test` y compilar la web) y, si pasan, pide a Coolify que despliegue **primero la API** (espera a que termine bien; ella aplica las migraciones al arrancar) y **después la web**. Si algo falla, no se despliega lo siguiente. Las ramas y los pull requests solo ejecutan las pruebas.
+
+Una sola vez, en este orden (el workflow no despliega nada hasta que existan los cuatro secretos):
+
+1. **Coolify → Settings → Advanced → API Access**: actívalo.
+2. **Coolify → Keys & Tokens → API tokens → Create**: permiso **deploy** (basta ese). Copia el token: solo se ve una vez.
+3. **UUID de cada recurso**: abre **taskboard-api** y mira la URL del navegador (`…/application/<uuid>`); lo mismo en **taskboard-web**.
+4. **Apaga el despliegue propio de Coolify** en los dos recursos (*Advanced* → **Auto Deploy** desactivado) y borra de GitHub cualquier webhook de Coolify que hubiera. Si no, cada push despliega API y web a la vez y sin orden, además de lo que haga el workflow.
+5. **GitHub → repositorio → Settings → Secrets and variables → Actions → New repository secret**, cuatro secretos:
+
+   | Secreto | Valor |
+   |---|---|
+   | `COOLIFY_URL` | la dirección de tu Coolify, sin barra final (`https://…`) |
+   | `COOLIFY_TOKEN` | el token del paso 2 |
+   | `COOLIFY_API_UUID` | UUID de taskboard-api |
+   | `COOLIFY_WEB_UUID` | UUID de taskboard-web |
+6. **GitHub → Settings → Branches → Add rule** para `main` (opcional, recomendado): exigir que pase el check «Pruebas y despliegue / pruebas» antes de fusionar un pull request.
+7. Primera prueba: **Actions → Pruebas y despliegue → Run workflow** (rama `main`). Mira el registro: debe verse «== API ==», los estados del despliegue y luego «== Web ==».
+
+Antes de fusionar un cambio con migración que borra o cambia datos, haz copia de la base de datos: el despliegue la aplica solo. El workflow usa los endpoints `GET /api/v1/deploy` y `GET /api/v1/deployments/{uuid}` de Coolify v4; si tu versión nombra distinto algún campo, el primer «Run workflow» lo dirá y se ajusta en un sitio (la función `deploy`). Por seguridad, el token solo vive en los secretos de GitHub.
+
+## Sin conexión en el gimnasio
+
+Sin cobertura se puede **empezar** un entreno (con las rutinas guardadas la última vez que se abrió la pestaña con conexión), **apuntar series** (y quitarlas, añadir ejercicios o rutinas) y **terminarlo**. Todo se guarda en el móvil (Preferences en la app) y, al volver la conexión, se envía **solo**: `PUT /api/WorkoutSessions/offline/{clientId}`, idempotente, así que reenviar no duplica nada. Un aviso discreto indica «Sin conexión» y, con un entreno terminado pendiente, «Se enviará solo al volver la conexión» (con «Reintentar» si el servidor lo rechazara). Detalles: solo puede haber un entreno pendiente de enviar; el resumen llega tras el envío (botón «Ver resumen»); mientras dura el entreno sin conexión no hay sugerencias de progresión. Probado con `node tests/offline-gym.mjs`.
+
+## Dictado en «+ Idea»
+
+El micrófono de la hoja «+ Idea» dicta en español: en Android abre el reconocimiento de voz del sistema (plugin propio `DictationPlugin`); en el navegador usa la API de voz si existe (Chrome/Edge). Si no hay ninguna, el botón no aparece.
+
 ## Sesión
 
-La sesión se renueva sola y queda ligada a cada instalación ([ADR 0004](docs/adr/0004-renovacion-de-sesion.md)). Los dispositivos abiertos y el registro de seguridad están en Ajustes → Conexiones → Sesiones.
+La sesión se renueva sola y queda ligada a cada instalación ([ADR 0004](docs/adr/0004-renovacion-de-sesion.md)). En la app, la sesión y los datos sin enviar se guardan en Preferences de Android (no en el `localStorage` del WebView, que pierde escrituras si Android mata la app). Si la sesión se cierra sola, la pantalla de acceso dice por qué. Los dispositivos abiertos y el registro de seguridad están en Ajustes → Conexiones → Sesiones.
 
 ## Pruebas
 
 - API: `dotnet test TaskBoard.Api.Tests`.
 - Móvil (sin desplazamiento horizontal a 360/390/412 px): con la API en `:5057` y la web en `:4300` (`ng serve --port 4300`), `cd TaskBoard.Web && npm run test:mobile`. Variables: `BASE_URL`, `API_URL`, `TEST_EMAIL`, `TEST_PASSWORD`, `BROWSER_PATH`, `SHOTS_DIR` (guarda capturas a 360 px) y `WIDTHS` (p. ej. `WIDTHS=360`, para ir ancho a ancho). Las pantallas del cerebro necesitan la API apuntando al GitHub simulado.
 - Sesión en el navegador (dos pestañas, respuesta perdida): `node tests/session-refresh.mjs`, con los mismos servidores.
+- Gimnasio sin conexión: `node tests/offline-gym.mjs`, con los mismos servidores (la API con el usuario de pruebas y al menos una rutina).

@@ -10,6 +10,9 @@ public class OverviewStatsDto
 
     /// <summary>Semanas seguidas llegando al objetivo, contando hacia atrás (la actual solo si ya llega).</summary>
     public int StreakWeeks { get; set; }
+
+    /// <summary>«weeks» o «days» (un hábito diario cuenta días). StreakWeeks guarda el número en esa unidad.</summary>
+    public string StreakUnit { get; set; } = "weeks";
     public double? AverageDurationMinutes { get; set; }
 
     /// <summary>Un día por entrada, solo los que tienen entreno (últimos 365 días).</summary>

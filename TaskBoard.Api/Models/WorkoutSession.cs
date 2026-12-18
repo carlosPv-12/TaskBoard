@@ -5,6 +5,11 @@ public class WorkoutSession
     public int Id { get; set; }
     public int UserId { get; set; }
     public User? User { get; set; }
+    /// <summary>
+    /// Identificador que pone la app al apuntar un entreno sin conexión: volver a enviarlo no lo duplica.
+    /// Null en los entrenos creados con conexión.
+    /// </summary>
+    public string? ClientId { get; set; }
     public DateOnly Date { get; set; }
     public int? DurationMinutes { get; set; }
 

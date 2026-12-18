@@ -56,6 +56,7 @@ export interface GymData {
   routine: { id: number; name: string; color: string | null } | null;
   activeSessionId: number | null;
   streakWeeks: number;
+  streakUnit: 'weeks' | 'days';
   weekSessions: number;
   weeklyTarget: number;
   records: { exerciseId: number; exerciseName: string; oneRepMaxKg: number; previousKg: number }[];
@@ -83,6 +84,8 @@ export interface PlanData {
   areas: { name: string; color: string; minutes: number; goalMinutes: number }[];
   exams: { taskId: number; title: string; dueDate: string; daysLeft: number }[];
   dayNote: string | null;
+  /** Semana de descarga de ahora o de los próximos 14 días (solo la cuenta que ve el cerebro). */
+  deload: { start: string; end: string; active: boolean; daysUntil: number } | null;
 }
 
 export interface BodyData {

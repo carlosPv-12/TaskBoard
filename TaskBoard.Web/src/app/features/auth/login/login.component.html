@@ -48,6 +48,13 @@
         </div>
       }
 
+      @if (closedNotice(); as notice) {
+        <div class="error-banner" role="status">
+          <mat-icon>info</mat-icon>
+          <span>{{ notice }}</span>
+        </div>
+      }
+
       @if (errorMessage(); as message) {
         <div class="error-banner" role="alert">
           <mat-icon>error_outline</mat-icon>

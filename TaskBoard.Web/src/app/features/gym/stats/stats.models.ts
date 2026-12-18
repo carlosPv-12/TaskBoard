@@ -9,7 +9,9 @@ export interface WeekStat {
 export interface OverviewStats {
   weeklyTarget: number;
   weeks: WeekStat[];
+  /** El número de la racha, en weeks o days según streakUnit. */
   streakWeeks: number;
+  streakUnit: 'weeks' | 'days';
   averageDurationMinutes: number | null;
   heatmap: { date: string; sessions: number }[];
   recentRecords: { exerciseId: number; exerciseName: string; oneRepMaxKg: number; previousKg: number; date: string }[];
