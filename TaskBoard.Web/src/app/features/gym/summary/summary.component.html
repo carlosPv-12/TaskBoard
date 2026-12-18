@@ -40,6 +40,23 @@
       <span class="label">repeticiones</span>
     </div>
   </div>
+  @if (s.exercises.done + s.exercises.partial + s.exercises.skipped + s.exercises.untouched > 0) {
+    <section class="card exercise-states">
+      <h3>Ejercicios</h3>
+      <p>
+        <strong>{{ s.exercises.done }}</strong> {{ s.exercises.done === 1 ? 'hecho' : 'hechos' }}
+        @if (s.exercises.partial > 0) {
+          · <strong>{{ s.exercises.partial }}</strong> a medias ({{ s.exercises.partialNames.join(', ') }})
+        }
+        @if (s.exercises.skipped > 0) {
+          · <strong>{{ s.exercises.skipped }}</strong> {{ s.exercises.skipped === 1 ? 'saltado' : 'saltados' }} ({{ s.exercises.skippedNames.join(', ') }})
+        }
+        @if (s.exercises.untouched > 0) {
+          · <strong>{{ s.exercises.untouched }}</strong> sin empezar
+        }
+      </p>
+    </section>
+  }
   <p class="note">
     Volumen efectivo = lo que cuenta de verdad cada serie (mancuernas ×2, peso corporal más lastre) × repeticiones.
     @if (s.bodyWeightKg) {

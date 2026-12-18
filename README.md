@@ -124,6 +124,10 @@ Antes de fusionar un cambio con migración que borra o cambia datos, haz copia d
 
 Sin cobertura se puede **empezar** un entreno (con las rutinas guardadas la última vez que se abrió la pestaña con conexión), **apuntar series** (y quitarlas, añadir ejercicios o rutinas) y **terminarlo**. Todo se guarda en el móvil (Preferences en la app) y, al volver la conexión, se envía **solo**: `PUT /api/WorkoutSessions/offline/{clientId}`, idempotente, así que reenviar no duplica nada. Un aviso discreto indica «Sin conexión» y, con un entreno terminado pendiente, «Se enviará solo al volver la conexión» (con «Reintentar» si el servidor lo rechazara). Detalles: solo puede haber un entreno pendiente de enviar; el resumen llega tras el envío (botón «Ver resumen»); mientras dura el entreno sin conexión no hay sugerencias de progresión. Probado con `node tests/offline-gym.mjs`.
 
+## Terminar ejercicio
+
+En un entreno en curso cada ejercicio tiene «Terminar ejercicio» y «Saltar ejercicio». Terminado, la tarjeta se pliega con ✓ y un resumen (`2 × 8 · 60 kg`) y se abre el siguiente; saltado, queda marcado «Saltado». Tocar una tarjeta plegada ofrece «Reabrir». Al llegar a las series de la rutina la app propone «¿Terminar ejercicio?», pero no lo hace sola. Arriba del entreno y en la barra fija: «Ejercicio 3 de 8 · quedan 5» con barra. Al terminar el entreno con ejercicios sin cerrar pregunta «Te quedan N ejercicios»; el resumen distingue hechos, a medias y saltados, y el conector `gym_entrenos` devuelve el `estado` de cada ejercicio. Funciona sin conexión.
+
 ## Dictado en «+ Idea»
 
 El micrófono de la hoja «+ Idea» dicta en español: en Android abre el reconocimiento de voz del sistema (plugin propio `DictationPlugin`); en el navegador usa la API de voz si existe (Chrome/Edge). Si no hay ninguna, el botón no aparece.
@@ -138,3 +142,4 @@ La sesión se renueva sola y queda ligada a cada instalación ([ADR 0004](docs/a
 - Móvil (sin desplazamiento horizontal a 360/390/412 px): con la API en `:5057` y la web en `:4300` (`ng serve --port 4300`), `cd TaskBoard.Web && npm run test:mobile`. Variables: `BASE_URL`, `API_URL`, `TEST_EMAIL`, `TEST_PASSWORD`, `BROWSER_PATH`, `SHOTS_DIR` (guarda capturas a 360 px) y `WIDTHS` (p. ej. `WIDTHS=360`, para ir ancho a ancho). Las pantallas del cerebro necesitan la API apuntando al GitHub simulado.
 - Sesión en el navegador (dos pestañas, respuesta perdida): `node tests/session-refresh.mjs`, con los mismos servidores.
 - Gimnasio sin conexión: `node tests/offline-gym.mjs`, con los mismos servidores (la API con el usuario de pruebas y al menos una rutina).
+- Terminar ejercicio (terminar, saltar, reabrir, progreso, resumen y sin conexión): `node tests/terminar-ejercicio.mjs`, con los mismos servidores (`SHOTS_DIR=carpeta` guarda la captura).

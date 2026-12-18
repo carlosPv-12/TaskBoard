@@ -61,6 +61,13 @@
     </div>
   </header>
 
+  @if (progress(); as p) {
+    <section class="progress" aria-label="Progreso del entreno">
+      <span class="progress-text">{{ p.text }}</span>
+      <mat-progress-bar mode="determinate" [value]="p.percent" />
+    </section>
+  }
+
   <!-- ── Resumen ── -->
   <div class="summary">
     <div class="stat">
@@ -106,8 +113,15 @@
   <div class="exercise-list">
     @for (item of s.exercises; track item.id; let i = $index) {
       <app-session-exercise-card
+        [attr.id]="'exercise-' + item.id"
         [item]="item"
         [position]="i + 1"
+        [live]="s.status === 'InProgress'"
+        [open]="isOpen(item)"
+        (toggle)="toggleOpen(item)"
+        (finish)="finishExercise(item)"
+        (skip)="skipExercise(item)"
+        (reopen)="reopenExercise(item)"
         [bodyWeightKg]="s.bodyWeightKg"
         [busy]="busyIds().has(item.id)"
         (addSet)="addSet(item, $event)"

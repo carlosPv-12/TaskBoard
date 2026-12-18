@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using TaskBoard.Api.Models;
 
 namespace TaskBoard.Api.Dtos;
 
@@ -34,6 +35,10 @@ public class OfflineSessionDto
 public class OfflineExerciseDto
 {
     public int ExerciseId { get; set; }
+
+    /// <summary>Null = no tocar (clientes antiguos).</summary>
+    public ExerciseStatus? Status { get; set; }
+    public DateTime? CompletedAt { get; set; }
 
     [MaxLength(200)]
     public List<OfflineSetDto> Sets { get; set; } = [];

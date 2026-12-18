@@ -45,6 +45,7 @@ public static class SessionSummaryService
             SetsDone = allSets.Count,
             SetsTarget = targeted.Count == 0 ? null : targeted.Sum(se => se.TargetSets),
             VolumeKg = Math.Round(current.Sum(s => s.Volume), 1),
+            Exercises = ExerciseProgress.Count(session.SessionExercises),
             TotalReps = allSets.Sum(s => s.Reps ?? 0),
             BodyWeightKg = bodyWeight,
             Records = Records(current, history),
