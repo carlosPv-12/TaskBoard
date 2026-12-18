@@ -81,6 +81,8 @@ check(await card.locator('li, tr, .set-row, .set').count() > 0 || (await card.in
 
 // 4. Terminar
 await page.locator('.finish-btn').click();
+// Con ejercicios sin terminar primero pregunta «Te quedan N ejercicios»
+await page.getByRole('button', { name: 'Terminar igualmente' }).click({ timeout: 3000 }).catch(() => undefined);
 await page.getByRole('button', { name: 'Terminar', exact: true }).click();
 await page.waitForURL(/\/gym$|\/gym\/today/, { timeout: 8000 });
 const pendingBefore = await page.evaluate(() => localStorage.getItem('taskboard_offline_workout'));

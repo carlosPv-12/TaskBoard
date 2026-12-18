@@ -315,11 +315,43 @@ $sidebar-width: 248px;
   }
 
   .active-text {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
     flex: 1;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .active-progress {
+    font: 500 12px / 1 var(--tb-font);
+    opacity: 0.85;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &.with-progress {
+    height: 52px;
+  }
+
+  // Barra fina de progreso pegada al borde inferior
+  .active-meter {
+    position: absolute;
+    inset: auto 14px 0;
+    height: 3px;
+    border-radius: 3px;
+    background: rgb(255 255 255 / 0.3);
+    overflow: hidden;
+  }
+
+  .active-meter-fill {
+    display: block;
+    height: 100%;
+    background: currentColor;
+    transition: width 0.25s ease;
   }
 }
 
@@ -379,6 +411,15 @@ $sidebar-width: 248px;
     border-radius: 0;
     box-shadow: none;
 
+    &.with-progress {
+      height: 52px;
+    }
+
+    .active-meter {
+      inset: auto 0 0;
+      border-radius: 0;
+    }
+
     &.keyboard-open {
       display: none;
     }
@@ -390,7 +431,7 @@ $sidebar-width: 248px;
 
 
   .content.with-tabbar {
-    padding-bottom: calc(96px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+    padding-bottom: calc(108px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
   }
 
   .idea {
@@ -399,6 +440,6 @@ $sidebar-width: 248px;
   }
 
   .content.with-tabbar.with-fab {
-    padding-bottom: calc(150px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+    padding-bottom: calc(162px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
   }
 }

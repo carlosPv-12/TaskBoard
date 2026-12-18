@@ -1,13 +1,38 @@
-<article class="card">
+<article class="card" [class.closed]="closed()" [class.compact]="!expanded()" [attr.data-state]="state()">
   <header class="card-header">
-    <span class="position">{{ position() }}</span>
-    <div class="title">
+    <span class="position" [class.done]="state() === 'done'" [class.skipped]="state() === 'skipped'">
+      @if (state() === 'done') {
+        <mat-icon aria-label="Terminado">check</mat-icon>
+      } @else if (state() === 'skipped') {
+        <mat-icon aria-label="Saltado">skip_next</mat-icon>
+      } @else {
+        {{ position() }}
+      }
+    </span>
+    <div
+      class="title"
+      [class.tappable]="tappable()"
+      [attr.role]="tappable() ? 'button' : null"
+      [attr.tabindex]="tappable() ? 0 : null"
+      (click)="headerTap()"
+      (keydown.enter)="headerTap()">
       <h3>
         {{ item().exerciseName }}
         @if (isTime()) {
           <mat-icon class="type-icon" matTooltip="Ejercicio de tiempo">timer</mat-icon>
         }
       </h3>
+      @if (closed()) {
+        <span class="meta state-line">{{ state() === 'done' ? '✓ ' + doneText() : 'Saltado' }}</span>
+      } @else if (!expanded()) {
+        <span class="meta">
+          {{ target() || 'Sin objetivo' }}
+          @if (item().sets.length > 0) {
+            · {{ item().sets.length }} {{ item().sets.length === 1 ? 'serie' : 'series' }}
+          }
+          · toca para abrir
+        </span>
+      } @else {
       <span class="meta">
         {{ item().sets.length }} {{ item().sets.length === 1 ? 'serie' : 'series' }}
         @if (isTime()) {
@@ -26,6 +51,7 @@
           }
         }
       </span>
+      }
     </div>
     <button mat-icon-button [matMenuTriggerFor]="menu" [disabled]="busy()" aria-label="Más acciones">
       <mat-icon>more_vert</mat-icon>
@@ -42,6 +68,16 @@
     </mat-menu>
   </header>
 
+  @if (closed() && peek()) {
+    <div class="reopen">
+      <button mat-stroked-button type="button" [disabled]="busy()" (click)="reopen.emit()">
+        <mat-icon>undo</mat-icon>
+        Reabrir
+      </button>
+    </div>
+  }
+
+  @if (expanded()) {
   @if (target() || item().notes || item().supersetGroup) {
     <p class="target-line">
       @if (target()) {
@@ -226,5 +262,31 @@
     } @else if (loadHint(); as hint) {
       <p class="load-hint">{{ hint }}</p>
     }
+  }
+
+  @if (live() && !closed()) {
+    @if (suggestFinish()) {
+      <p class="suggest" role="status">
+        <mat-icon>task_alt</mat-icon>
+        Ya tienes las {{ item().targetSets }} series de la rutina. ¿Terminar ejercicio?
+      </p>
+    }
+    <div class="finish-row">
+      <button
+        mat-flat-button
+        type="button"
+        class="finish-exercise"
+        [class.suggested]="suggestFinish()"
+        [disabled]="busy() || item().sets.length === 0"
+        (click)="finish.emit()">
+        <mat-icon>check_circle</mat-icon>
+        Terminar ejercicio
+      </button>
+      <button mat-button type="button" class="skip-exercise" [disabled]="busy()" (click)="skip.emit()">
+        <mat-icon>skip_next</mat-icon>
+        Saltar ejercicio
+      </button>
+    </div>
+  }
   }
 </article>

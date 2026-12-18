@@ -10,6 +10,7 @@ import { Exercise } from '../models/exercise.models';
 import { Routine } from '../models/routine.models';
 import {
   CreateWorkoutSetRequest,
+  ExerciseStatus,
   FinishSessionRequest,
   SessionExercise,
   StartSessionRequest,
@@ -165,6 +166,11 @@ export class OfflineGymService {
     const result = ops.addExercise(pending.session, exercise, pending.nextTempId--);
     this.save({ ...pending, session: result.session });
     return of(result.added);
+  }
+
+  setExerciseStatus(sessionExerciseId: number, status: ExerciseStatus): Observable<SessionExercise> {
+    this.change(s => ops.setExerciseStatus(s, sessionExerciseId, status, new Date()));
+    return of(this.pending()!.session.exercises.find(e => e.id === sessionExerciseId)!);
   }
 
   removeExercise(sessionExerciseId: number): Observable<void> {

@@ -1,4 +1,4 @@
-import { Component, WritableSignal, computed, inject, input, signal } from '@angular/core';
+import { Component, WritableSignal, computed, effect, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -34,7 +34,8 @@ import { RoutineService } from '../services/routine.service';
 import { WorkoutSessionService } from '../services/workout-session.service';
 import { Exercise } from '../models/exercise.models';
 import { Routine } from '../models/routine.models';
-import { SessionExercise, WorkoutSession } from '../models/workout-session.models';
+import { ExerciseStatus, SessionExercise, WorkoutSession } from '../models/workout-session.models';
+import { exerciseState, sessionProgress } from '../utils/exercise-progress';
 
 @Component({
   selector: 'app-session-detail',
@@ -85,6 +86,8 @@ export class SessionDetailComponent {
   readonly deleting = signal(false);
   readonly finishing = signal(false);
   readonly query = signal('');
+  /** Ejercicios pendientes que se han abierto a mano (el actual siempre está abierto). */
+  readonly openIds = signal<ReadonlySet<number>>(new Set());
 
   readonly durationForm = this.fb.group({
     durationMinutes: this.fb.control<number | null>(null, [Validators.min(1), Validators.max(600)])
@@ -107,6 +110,9 @@ export class SessionDetailComponent {
     };
   });
 
+  /** «Ejercicio 3 de 8 · quedan 5»; solo en un entreno en curso. */
+  readonly progress = computed(() => (this.session()?.status === 'InProgress' ? sessionProgress(this.session()) : null));
+
   /** Rutinas que aún no están en este entreno, para el menú "Añadir rutina". */
   readonly availableRoutines = computed(() => {
     const inSession = new Set(this.session()?.routines.map(r => r.id) ?? []);
@@ -126,6 +132,12 @@ export class SessionDetailComponent {
   });
 
   constructor() {
+    // La barra fija «Entreno en curso» enseña el mismo progreso: se mantiene al día con lo que se hace aquí
+    effect(() => {
+      const current = this.session();
+      if (current?.status === 'InProgress') this.active.set(current);
+    });
+
     // Si el id de la URL cambia (navegar de un entreno a otro), se recarga
     toObservable(this.id)
       .pipe(
@@ -188,10 +200,30 @@ export class SessionDetailComponent {
     const session = this.session();
     if (!session) return;
 
-    this.dialog
-      .open<FinishDialogComponent, null, FinishSessionRequest>(FinishDialogComponent, { width: '440px' })
-      .afterClosed()
+    const left = sessionProgress(session)?.open ?? 0;
+    const sure$: Observable<unknown> =
+      left === 0
+        ? of(true)
+        : this.dialog
+            .open<ConfirmDialogComponent, ConfirmDialogData, boolean>(ConfirmDialogComponent, {
+              width: '420px',
+              data: {
+                title: `Te quedan ${left} ${left === 1 ? 'ejercicio' : 'ejercicios'}`,
+                message: this.leftMessage(session),
+                confirmText: 'Terminar igualmente',
+                destructive: false
+              }
+            })
+            .afterClosed()
+            .pipe(filter(confirmed => confirmed === true));
+
+    sure$
       .pipe(
+        switchMap(() =>
+          this.dialog
+            .open<FinishDialogComponent, null, FinishSessionRequest>(FinishDialogComponent, { width: '440px' })
+            .afterClosed()
+        ),
         filter((request): request is FinishSessionRequest => request !== undefined),
         tap(() => this.finishing.set(true)),
         switchMap(request => this.sessionService.finish(session.id, request)),
@@ -297,6 +329,67 @@ export class SessionDetailComponent {
           this.session.update(s => (s ? { ...s, exercises: s.exercises.filter(e => e.id !== item.id) } : s)),
         error: () => this.notify('No se pudo quitar el ejercicio.')
       });
+  }
+
+  // ── Estado de cada ejercicio ────────────────────────────
+  /** Un ejercicio pendiente se muestra desplegado si es el actual o si se abrió a mano. */
+  isOpen(item: SessionExercise): boolean {
+    return this.progress()?.currentId === item.id || this.openIds().has(item.id);
+  }
+
+  toggleOpen(item: SessionExercise): void {
+    this.setIn(this.openIds, item.id, !this.openIds().has(item.id));
+  }
+
+  finishExercise(item: SessionExercise): void {
+    this.setStatus(item, 'Done');
+  }
+
+  skipExercise(item: SessionExercise): void {
+    this.setStatus(item, 'Skipped');
+  }
+
+  reopenExercise(item: SessionExercise): void {
+    // Reabierto, se queda desplegado aunque no sea el primero pendiente
+    this.setIn(this.openIds, item.id, true);
+    this.setStatus(item, 'Pending');
+  }
+
+  private setStatus(item: SessionExercise, status: ExerciseStatus): void {
+    const session = this.session();
+    if (!session) return;
+
+    this.setIn(this.busyIds, item.id, true);
+    this.sessionService
+      .setExerciseStatus(session.id, item.id, status)
+      .pipe(finalize(() => this.setIn(this.busyIds, item.id, false)))
+      .subscribe({
+        next: updated => {
+          this.updateExercise(item.id, e => ({ ...e, status: updated.status, completedAt: updated.completedAt }));
+          if (status !== 'Pending') {
+            this.setIn(this.openIds, item.id, false);
+            this.rest.stop();
+            this.scrollToCurrent();
+          }
+        },
+        error: (error: HttpErrorResponse) => this.notify(this.apiError(error, 'No se pudo cambiar el ejercicio.'))
+      });
+  }
+
+  /** El siguiente ejercicio pendiente se abre solo: se lleva a la vista. */
+  private scrollToCurrent(): void {
+    const id = this.progress()?.currentId;
+    if (id === null || id === undefined) return;
+    setTimeout(() => document.getElementById(`exercise-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  }
+
+  private leftMessage(session: WorkoutSession): string {
+    const partial = session.exercises.filter(e => exerciseState(e) === 'partial').map(e => e.exerciseName);
+    const untouched = session.exercises.filter(e => exerciseState(e) === 'pending').length;
+    const parts: string[] = [];
+    if (partial.length > 0) parts.push(`A medias: ${partial.join(', ')}.`);
+    if (untouched > 0) parts.push(`Sin empezar: ${untouched}.`);
+    return `${parts.join(' ')} ¿Terminar igualmente?`;
   }
 
   // ── Series ──────────────────────────────────────────────

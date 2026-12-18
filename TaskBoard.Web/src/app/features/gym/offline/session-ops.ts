@@ -3,6 +3,7 @@ import { Routine } from '../models/routine.models';
 import {
   CreateWorkoutSetRequest,
   FinishSessionRequest,
+  ExerciseStatus,
   SessionExercise,
   StartSessionRequest,
   WorkoutSession,
@@ -75,6 +76,14 @@ export function removeSet(session: WorkoutSession, sessionExerciseId: number, se
     ...e,
     sets: e.sets.filter(s => s.id !== setId).map((s, i) => ({ ...s, setNumber: i + 1 }))
   }));
+}
+
+/** Terminar, saltar o reabrir un ejercicio. Repetirlo no cambia la hora. */
+export function setExerciseStatus(session: WorkoutSession, id: number, status: ExerciseStatus, now: Date): WorkoutSession {
+  return mapExercise(session, id, e => {
+    if (e.status === status && (status === 'Pending' || e.completedAt)) return e;
+    return { ...e, status, completedAt: status === 'Pending' ? null : now.toISOString() };
+  });
 }
 
 export function removeExercise(session: WorkoutSession, sessionExerciseId: number): WorkoutSession {
@@ -205,6 +214,8 @@ export function toBundle(session: WorkoutSession, serverId: number | null) {
     notes: session.notes,
     exercises: session.exercises.map(e => ({
       exerciseId: e.exerciseId,
+      status: e.status,
+      completedAt: e.completedAt,
       sets: e.sets.map(s => ({
         weight: s.weight,
         reps: s.reps,
@@ -237,6 +248,8 @@ function blankExercise(exercise: Exercise, id: number): SessionExercise {
     suggestedWeight: null,
     suggestedReps: null,
     suggestionReason: null,
+    status: 'Pending',
+    completedAt: null,
     sets: []
   };
 }

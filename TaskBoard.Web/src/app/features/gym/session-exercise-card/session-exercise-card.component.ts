@@ -12,6 +12,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { DurationPipe } from '../../../shared/pipes/duration.pipe';
 import { targetText } from '../utils/target-text';
 import { CreateWorkoutSetRequest, SessionExercise, WorkoutSet } from '../models/workout-session.models';
+import { doneSummary, exerciseState, reachedTarget } from '../utils/exercise-progress';
 import { RestTimerService } from '../services/rest-timer.service';
 import { StopwatchService } from '../services/stopwatch.service';
 
@@ -45,10 +46,30 @@ export class SessionExerciseCardComponent {
   readonly position = input.required<number>();
   readonly busy = input(false);
   readonly bodyWeightKg = input<number | null>(null);
+  /** Entreno en curso: solo ahí se pueden terminar, saltar o reabrir ejercicios. */
+  readonly live = input(false);
+  /** El padre dice que este ejercicio está desplegado (el actual o uno que se abrió a mano). */
+  readonly open = input(true);
 
   readonly addSet = output<NewSetEvent>();
   readonly deleteSet = output<number>();
   readonly remove = output<void>();
+  readonly finish = output<void>();
+  readonly skip = output<void>();
+  readonly reopen = output<void>();
+  readonly toggle = output<void>();
+
+  readonly state = computed(() => exerciseState(this.item()));
+  /** Terminado o saltado, en un entreno en curso: la tarjeta se pliega. */
+  readonly closed = computed(() => this.live() && this.item().status !== 'Pending');
+  /** Se ha tocado la tarjeta plegada para ver «Reabrir». */
+  readonly peek = signal(false);
+  /** Con el cronómetro en marcha no se pliega nunca. */
+  readonly expanded = computed(() => !this.live() || (!this.closed() && (this.open() || !!this.running())));
+  readonly tappable = computed(() => this.live() && (this.closed() || !this.expanded()));
+  readonly doneText = computed(() => doneSummary(this.item()));
+  /** Llegó a las series de la rutina: se propone terminar (nunca se termina solo). */
+  readonly suggestFinish = computed(() => reachedTarget(this.item()));
 
   readonly isTime = computed(() => this.item().exerciseType === 'Time');
 
@@ -200,6 +221,11 @@ export class SessionExerciseCardComponent {
         }
       });
     });
+  }
+
+  headerTap(): void {
+    if (this.closed()) this.peek.update(v => !v);
+    else if (!this.expanded()) this.toggle.emit();
   }
 
   startStopwatch(side: 1 | 2 = 1): void {

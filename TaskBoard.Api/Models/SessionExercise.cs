@@ -18,5 +18,10 @@ public class SessionExercise
     public int? RestSeconds { get; set; }
     public string? Notes { get; set; }
     public int? SupersetGroup { get; set; }
+
+    public ExerciseStatus Status { get; set; } = ExerciseStatus.Pending;
+
+    /// <summary>Cuándo se terminó o se saltó; null si sigue pendiente.</summary>
+    public DateTime? CompletedAt { get; set; }
     public ICollection<WorkoutSet> Sets { get; set; } = new List<WorkoutSet>();
 }

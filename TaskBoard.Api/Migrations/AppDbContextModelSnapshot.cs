@@ -706,6 +706,9 @@ namespace TaskBoard.Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("ExerciseId")
                         .HasColumnType("int");
 
@@ -717,6 +720,9 @@ namespace TaskBoard.Api.Migrations
                         .HasColumnType("int");
 
                     b.Property<int?>("RestSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Status")
                         .HasColumnType("int");
 
                     b.Property<int?>("SupersetGroup")

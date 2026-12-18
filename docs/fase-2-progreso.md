@@ -260,3 +260,26 @@ Workflow `.github/workflows/desplegar.yml` y pasos en el README («Despliegue au
 - Fusionada sin fast-forward. El despliegue automático queda **solo con pruebas**: los secretos `COOLIFY_*` no se crean.
 - **Pendiente de plataforma:** el panel de Coolify necesita un dominio con HTTPS para que GitHub pueda llamar a su API. Cuando lo tenga, seguir el README («Despliegue automático»).
 - APK 1.6 compilado y **sin publicar**.
+
+## 2026-12-18 13:45 · Ideas de Carlos tras usarla en el gimnasio (para la próxima ronda)
+- **Terminar ejercicio:** dentro de un entreno, cada ejercicio queda siempre abierto. Añadir un botón "Terminar ejercicio" (y ofrecerlo solo al llegar a las series objetivo) que lo marque como completado: tarjeta plegada con ✓ y resumen (3 × 8 · 90 kg), el siguiente ejercicio se abre solo y arriba un progreso "Ejercicio 3 de 8 · quedan 5" con barra. Se puede reabrir un ejercicio terminado. Que funcione sin conexión y que el resumen final distinga hechos, a medias y saltados.
+- **Revisar la parte de Cerebro** en uso real (pendiente de concretar con Carlos tras unos días).
+
+## 2026-12-18 · feat/terminar-ejercicio · «Terminar ejercicio» (APK 1.7)
+**Hecho** (idea de Carlos tras entrenar):
+- **Modelo:** `SessionExercise.Status` (Pending, Done, Skipped) y `CompletedAt`. Migración `SessionExerciseState`: solo añade las columnas y deja «hechos» los ejercicios que ya tenían series (SQL en `fase-2-resultado.md`). «A medias» no es un estado guardado: es Pending con series.
+- **API:** `PUT /api/WorkoutSessions/{id}/exercises/{ejercicio}/status` (idempotente; 409 si el entreno ya está terminado). El resumen trae `exercises` con hechos, a medias, saltados y sin empezar (y los nombres de a medias y saltados). El envío sin conexión lleva `status` y `completedAt` por ejercicio.
+- **Pantalla del entreno:** «Terminar ejercicio» y «Saltar ejercicio» en cada tarjeta; al terminar o saltar se pliega (✓ y «2 × 8 · 60 kg», o «Saltado»), el siguiente pendiente se abre solo y se lleva a la vista; tocar una tarjeta plegada ofrece «Reabrir». Los demás pendientes se ven plegados («toca para abrir»). Al llegar a las series objetivo sale «¿Terminar ejercicio?» y el botón se resalta; nunca se termina solo.
+- **Progreso:** «Ejercicio 3 de 8 · quedan 5» con barra arriba del entreno y en la barra fija «Entreno en curso».
+- **Terminar entreno** con ejercicios sin cerrar: «Te quedan 2 ejercicios» (a medias y sin empezar) y «Terminar igualmente». El resumen final distingue hechos, a medias y saltados.
+- **Sin conexión:** el estado va en la copia del móvil y en el envío idempotente; comprobado que llega y no duplica.
+- **Conector MCP:** `gym_entrenos` devuelve `estado` por ejercicio: hecho, a medias, saltado o pendiente.
+
+**Decisiones técnicas**
+- «Terminar ejercicio» exige al menos una serie (un ejercicio sin series se salta, no se termina). Reabrir no toca las series.
+- Fuera de un entreno en curso las tarjetas no se pliegan (un entreno terminado se ve entero).
+- Al terminar el entreno no se cambia el estado de nadie: un ejercicio con series que no se terminó queda «a medias», no «hecho».
+- Los entrenos con ejercicios sin cerrar siguen pudiendo terminarse; solo se pregunta.
+- Si el entreno se empezó con conexión y se cortó, el estado de los ejercicios también se guarda en el móvil y llega con el resto al enviarse.
+
+**Pruebas:** `dotnet test` 175/175 (7 nuevas en `ExerciseStatusTests`: estados, reabrir, idempotencia, 409/404, resumen, conector, migración de datos ejecutando su SQL en SQLite y sincronización sin conexión). `test:mobile` 360/390/412 sin fallos (con un entreno de ejercicios hecho, saltado y a medias). `tests/terminar-ejercicio.mjs` (nuevo, 27 comprobaciones en el navegador, incluido sin conexión) y `offline-gym.mjs` correctos. Captura: `docs/capturas/entreno-tres-estados.png`. APK **1.7 (versionCode 8)** compilado, **sin publicar**. Parado antes de desplegar.

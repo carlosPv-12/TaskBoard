@@ -53,6 +53,7 @@ public class GymTools(AppDbContext context, MadridClock clock)
             ejercicios = s.SessionExercises.OrderBy(e => e.Order).Select(e => new
             {
                 nombre = e.Exercise!.Name,
+                estado = ExerciseProgress.Label(e),
                 series = e.Sets.OrderBy(x => x.SetNumber)
                     .Select(x => new { peso = x.Weight, reps = x.Reps, segundos = x.DurationSeconds, km = x.DistanceKm })
             })

@@ -428,6 +428,36 @@ public class WorkoutSessionsController : ControllerBase
         return NoContent();
     }
 
+    // PUT /api/workoutsessions/5/exercises/9/status -> terminar, saltar o reabrir un ejercicio (idempotente)
+    [HttpPut("{sessionId}/exercises/{sessionExerciseId}/status")]
+    public async Task<ActionResult<SessionExerciseDto>> SetExerciseStatus(int sessionId, int sessionExerciseId, SetExerciseStatusDto dto)
+    {
+        var userId = User.GetUserId();
+        var session = await LoadFullSessionAsync(sessionId, userId);
+        var item = session?.SessionExercises.FirstOrDefault(se => se.Id == sessionExerciseId);
+        if (session is null || item is null)
+        {
+            return NotFound();
+        }
+
+        if (session.Status == SessionStatus.Finished)
+        {
+            return Conflict(new { error = "Este entreno ya está terminado." });
+        }
+
+        ApplyStatus(item, dto.Status, DateTime.UtcNow);
+        await _context.SaveChangesAsync();
+
+        return Ok(MapToDto(session, includeExercises: true).Exercises.First(e => e.Id == item.Id));
+    }
+
+    private static void ApplyStatus(SessionExercise item, ExerciseStatus status, DateTime now, DateTime? completedAt = null)
+    {
+        if (item.Status == status && (status == ExerciseStatus.Pending || item.CompletedAt is not null)) return;
+        item.Status = status;
+        item.CompletedAt = status == ExerciseStatus.Pending ? null : completedAt ?? now;
+    }
+
     [HttpDelete("{sessionId}/exercises/{sessionExerciseId}")]
     public async Task<IActionResult> DeleteExercise(int sessionId, int sessionExerciseId)
     {
@@ -614,6 +644,10 @@ public class WorkoutSessionsController : ControllerBase
             }
 
             matched.Add(target);
+            if (item.Status is { } wanted)
+            {
+                ApplyStatus(target, wanted, now, item.CompletedAt is { } at ? Clamp(at, now) : null);
+            }
 
             // Lo apuntado en el móvil es lo que vale: se deja exactamente esa lista de series
             _context.WorkoutSets.RemoveRange(target.Sets.ToList());
@@ -801,6 +835,8 @@ public class WorkoutSessionsController : ControllerBase
                         RestSeconds = se.RestSeconds,
                         Notes = se.Notes,
                         SupersetGroup = se.SupersetGroup,
+                        Status = se.Status,
+                        CompletedAt = se.CompletedAt,
                         SuggestedWeight = suggestions?.GetValueOrDefault(se.Id)?.Weight,
                         SuggestedReps = suggestions?.GetValueOrDefault(se.Id)?.Reps,
                         SuggestionReason = suggestions?.GetValueOrDefault(se.Id)?.Reason,

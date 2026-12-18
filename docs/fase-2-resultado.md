@@ -863,3 +863,49 @@ END;
 COMMIT;
 GO
 ```
+
+
+### SessionExerciseState (feat/terminar-ejercicio): solo dos columnas nuevas; los ejercicios que ya tenían series quedan «hechos»
+
+No borra ni cambia datos existentes: `Status` nace en 0 (pendiente) y la última sentencia pone 1 (hecho) y la hora de la última serie solo a los ejercicios con series.
+
+```sql
+Build started...
+Build succeeded.
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218124754_SessionExerciseState'
+)
+BEGIN
+    ALTER TABLE [SessionExercises] ADD [CompletedAt] datetime2 NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218124754_SessionExerciseState'
+)
+BEGIN
+    ALTER TABLE [SessionExercises] ADD [Status] int NOT NULL DEFAULT 0;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218124754_SessionExerciseState'
+)
+BEGIN
+    EXEC(N'UPDATE SessionExercises SET Status = 1, CompletedAt = (SELECT MAX(ws.CreatedAt) FROM WorkoutSets ws WHERE ws.SessionExerciseId = SessionExercises.Id) WHERE EXISTS (SELECT 1 FROM WorkoutSets ws WHERE ws.SessionExerciseId = SessionExercises.Id)')
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218124754_SessionExerciseState'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261218124754_SessionExerciseState', N'10.0.12');
+END;
+
+COMMIT;
+GO
+```

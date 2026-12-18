@@ -201,3 +201,14 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+
+  .progress-text {
+    font: var(--mat-sys-title-small);
+  }
+}

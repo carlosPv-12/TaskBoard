@@ -49,6 +49,22 @@ if (!active) {
   startedHere = started.status === 201;
 }
 const finished = (await call(token, '/workoutsessions')).data?.find(s => s.status === 'Finished');
+
+// El entreno en curso con ejercicios en los tres estados (hecho, saltado y a medias) y uno pendiente
+if (active) {
+  const full = (await call(token, `/workoutsessions/${active.id}`)).data;
+  const known = new Set(full.exercises.map(e => e.exerciseId));
+  for (const e of ((await call(token, '/exercises')).data ?? []).filter(e => e.type === 'Strength' && !known.has(e.id))) {
+    if (full.exercises.length >= 4) break;
+    full.exercises.push((await call(token, `/workoutsessions/${active.id}/exercises`, 'POST', { exerciseId: e.id })).data);
+  }
+  const [one, two, three] = full.exercises.sort((x, y) => x.order - y.order);
+  const strength = { weight: 60, reps: 8 };
+  if (one && !one.sets.length) await call(token, `/workoutsessions/${active.id}/exercises/${one.id}/sets`, 'POST', strength);
+  if (three && !three.sets.length) await call(token, `/workoutsessions/${active.id}/exercises/${three.id}/sets`, 'POST', strength);
+  if (one) await call(token, `/workoutsessions/${active.id}/exercises/${one.id}/status`, 'PUT', { status: 'Done' });
+  if (two) await call(token, `/workoutsessions/${active.id}/exercises/${two.id}/status`, 'PUT', { status: 'Skipped' });
+}
 const exercises = (await call(token, '/exercises')).data ?? [];
 
 // El diálogo de clasificar solo sale si queda algún ejercicio por clasificar

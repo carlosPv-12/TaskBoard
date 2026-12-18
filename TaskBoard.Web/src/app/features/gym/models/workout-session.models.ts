@@ -16,6 +16,8 @@ export interface WorkoutSet {
   volumeKg: number;
 }
 
+export type ExerciseStatus = 'Pending' | 'Done' | 'Skipped';
+
 export interface SessionExercise {
   id: number;
   exerciseId: number;
@@ -39,6 +41,9 @@ export interface SessionExercise {
   suggestedWeight: number | null;
   suggestedReps: number | null;
   suggestionReason: string | null;
+  /** Pendiente, terminado o saltado. «A medias» = pendiente con series. */
+  status: ExerciseStatus;
+  completedAt: string | null;
   sets: WorkoutSet[];
 }
 
@@ -120,6 +125,15 @@ export interface SummaryComparison {
   direction: 'up' | 'down' | 'same';
 }
 
+export interface ExerciseCounts {
+  done: number;
+  partial: number;
+  skipped: number;
+  untouched: number;
+  partialNames: string[];
+  skippedNames: string[];
+}
+
 export interface SessionSummary {
   sessionId: number;
   date: string;
@@ -130,6 +144,7 @@ export interface SessionSummary {
   setsDone: number;
   setsTarget: number | null;
   volumeKg: number;
+  exercises: ExerciseCounts;
   totalReps: number;
   bodyWeightKg: number | null;
   records: SummaryRecord[];

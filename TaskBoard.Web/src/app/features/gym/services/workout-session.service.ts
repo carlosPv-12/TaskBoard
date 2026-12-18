@@ -10,6 +10,7 @@ import {
   AddSessionExerciseRequest,
   CreateWorkoutSessionRequest,
   CreateWorkoutSetRequest,
+  ExerciseStatus,
   FinishSessionRequest,
   SessionExercise,
   SessionSummary,
@@ -131,6 +132,27 @@ export class WorkoutSessionService {
       tap(() => this.offline.patchSnapshot(sessionId, s => ops.removeExercise(s, sessionExerciseId))),
       catchError(error => (isOfflineError(error) && this.offline.adopt(sessionId) ? this.offline.removeExercise(sessionExerciseId) : throwError(() => error)))
     );
+  }
+
+  /** Terminar, saltar o reabrir un ejercicio del entreno en curso. Sin conexión queda en el móvil. */
+  setExerciseStatus(sessionId: number, sessionExerciseId: number, status: ExerciseStatus): Observable<SessionExercise> {
+    if (this.offline.isLocal(sessionId)) return this.offline.setExerciseStatus(sessionExerciseId, status);
+
+    return this.http
+      .put<SessionExercise>(`${this.baseUrl}/${sessionId}/exercises/${sessionExerciseId}/status`, { status })
+      .pipe(
+        tap(updated =>
+          this.offline.patchSnapshot(sessionId, s => ({
+            ...s,
+            exercises: s.exercises.map(e => (e.id === updated.id ? { ...e, status: updated.status, completedAt: updated.completedAt } : e))
+          }))
+        ),
+        catchError(error =>
+          isOfflineError(error) && this.offline.adopt(sessionId)
+            ? this.offline.setExerciseStatus(sessionExerciseId, status)
+            : throwError(() => error)
+        )
+      );
   }
 
   // ── Series ──────────────────────────────────────────────

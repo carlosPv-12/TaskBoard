@@ -13,6 +13,9 @@ public class SessionSummaryDto
     /// <summary>Series que pedían las rutinas; null si ningún ejercicio tenía objetivo.</summary>
     public int? SetsTarget { get; set; }
     public decimal VolumeKg { get; set; }
+
+    /// <summary>Ejercicios terminados, a medias (con series sin terminar), saltados y sin tocar.</summary>
+    public ExerciseCountsDto Exercises { get; set; } = new();
     public int TotalReps { get; set; }
     public decimal? BodyWeightKg { get; set; }
     public List<SummaryRecordDto> Records { get; set; } = new();
@@ -52,4 +55,14 @@ public class MuscleSetsDto
 {
     public string Muscle { get; set; } = string.Empty;
     public decimal Sets { get; set; }
+}
+
+public class ExerciseCountsDto
+{
+    public int Done { get; set; }
+    public int Partial { get; set; }
+    public int Skipped { get; set; }
+    public int Untouched { get; set; }
+    public List<string> PartialNames { get; set; } = new();
+    public List<string> SkippedNames { get; set; } = new();
 }

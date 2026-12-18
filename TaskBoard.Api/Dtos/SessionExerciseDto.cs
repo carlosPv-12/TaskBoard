@@ -25,5 +25,7 @@ public class SessionExerciseDto
     public LoadMode LoadMode { get; set; }
     public decimal? BodyweightFactor { get; set; }
     public bool IsUnilateral { get; set; }
+    public ExerciseStatus Status { get; set; }
+    public DateTime? CompletedAt { get; set; }
     public List<WorkoutSetDto> Sets { get; set; } = new();
 }

@@ -34,15 +34,25 @@
 
 @if (auth.isAuthenticated() && activeSession.session(); as live) {
   @if (!onActiveSession()) {
-    <div class="active-bar" [class.keyboard-open]="native.keyboardOpen()">
+    <div class="active-bar" [class.keyboard-open]="native.keyboardOpen()" [class.with-progress]="activeSession.progress()">
       <a class="active-link" [routerLink]="['/gym/sessions', live.id]">
         <mat-icon>fitness_center</mat-icon>
-        <span class="active-text">Entreno en curso · {{ activeSession.elapsedText() }}</span>
+        <span class="active-text">
+          Entreno en curso · {{ activeSession.elapsedText() }}
+          @if (activeSession.progress(); as p) {
+            <small class="active-progress">{{ p.text }}</small>
+          }
+        </span>
       </a>
       <app-rest-controls />
       <a class="active-open" [routerLink]="['/gym/sessions', live.id]" aria-label="Abrir el entreno">
         <mat-icon>chevron_right</mat-icon>
       </a>
+      @if (activeSession.progress(); as p) {
+        <span class="active-meter" role="progressbar" aria-label="Progreso del entreno" [attr.aria-valuenow]="p.percent" aria-valuemin="0" aria-valuemax="100">
+          <span class="active-meter-fill" [style.width.%]="p.percent"></span>
+        </span>
+      }
     </div>
   }
 }

@@ -9,6 +9,7 @@ import {
   ConfirmDialogData
 } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { WorkoutSession } from '../models/workout-session.models';
+import { sessionProgress } from '../utils/exercise-progress';
 import { WorkoutSessionService } from './workout-session.service';
 
 const STALE_HOURS = 4;
@@ -31,6 +32,9 @@ export class ActiveSessionService {
     const started = this.session()?.startedAt;
     return started ? Math.max(0, Math.floor((this.now() - new Date(started).getTime()) / 1000)) : 0;
   });
+
+  /** «Ejercicio 3 de 8 · quedan 5»; null si el entreno no tiene ejercicios. */
+  readonly progress = computed(() => sessionProgress(this.session()));
 
   /** "47:12" o "1:05:09". */
   readonly elapsedText = computed(() => {
