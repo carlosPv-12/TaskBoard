@@ -78,6 +78,32 @@ export function removeSet(session: WorkoutSession, sessionExerciseId: number, se
   }));
 }
 
+/** «Cambiar por otro»: el nuevo ocupa el hueco (orden, descanso, notas); el objetivo solo si es del mismo tipo. */
+export function replaceExercise(session: WorkoutSession, id: number, exercise: Exercise): WorkoutSession {
+  return mapExercise(session, id, e => {
+    const sameType = e.exerciseType === exercise.type;
+    const origin = e.localOnly ? undefined : (e.replacedFrom ?? e.exerciseId);
+    return {
+      ...e,
+      exerciseId: exercise.id,
+      exerciseName: exercise.name,
+      exerciseType: exercise.type,
+      loadMode: exercise.loadMode,
+      bodyweightFactor: exercise.bodyweightFactor,
+      isUnilateral: exercise.isUnilateral,
+      targetSets: sameType ? e.targetSets : null,
+      targetRepsMin: sameType ? e.targetRepsMin : null,
+      targetRepsMax: sameType ? e.targetRepsMax : null,
+      targetRir: sameType ? e.targetRir : null,
+      targetSeconds: sameType ? e.targetSeconds : null,
+      suggestedWeight: null,
+      suggestedReps: null,
+      suggestionReason: null,
+      replacedFrom: origin === exercise.id ? undefined : origin
+    };
+  });
+}
+
 /** Terminar, saltar o reabrir un ejercicio. Repetirlo no cambia la hora. */
 export function setExerciseStatus(session: WorkoutSession, id: number, status: ExerciseStatus, now: Date): WorkoutSession {
   return mapExercise(session, id, e => {
@@ -94,6 +120,7 @@ export function removeExercise(session: WorkoutSession, sessionExerciseId: numbe
 export function addExercise(session: WorkoutSession, exercise: Exercise, id: number): { session: WorkoutSession; added: SessionExercise } {
   const added: SessionExercise = {
     ...blankExercise(exercise, id),
+    localOnly: true,
     order: session.exercises.length === 0 ? 0 : Math.max(...session.exercises.map(e => e.order)) + 1
   };
   return { session: { ...session, exercises: [...session.exercises, added] }, added };
@@ -214,6 +241,7 @@ export function toBundle(session: WorkoutSession, serverId: number | null) {
     notes: session.notes,
     exercises: session.exercises.map(e => ({
       exerciseId: e.exerciseId,
+      replacesExerciseId: e.replacedFrom ?? null,
       status: e.status,
       completedAt: e.completedAt,
       sets: e.sets.map(s => ({

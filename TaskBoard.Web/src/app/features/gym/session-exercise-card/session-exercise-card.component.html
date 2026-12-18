@@ -61,6 +61,16 @@
         <mat-icon>show_chart</mat-icon>
         <span>Ver progreso</span>
       </a>
+      <button mat-menu-item (click)="edit.emit()">
+        <mat-icon>edit</mat-icon>
+        <span>Editar ejercicio</span>
+      </button>
+      @if (live() && item().status === 'Pending') {
+        <button mat-menu-item [disabled]="item().sets.length > 0" (click)="replace.emit()">
+          <mat-icon>swap_horiz</mat-icon>
+          <span>Cambiar por otro{{ item().sets.length > 0 ? ' (quita antes las series)' : '' }}</span>
+        </button>
+      }
       <button mat-menu-item class="danger" (click)="remove.emit()">
         <mat-icon>remove_circle_outline</mat-icon>
         <span>Quitar del entreno</span>

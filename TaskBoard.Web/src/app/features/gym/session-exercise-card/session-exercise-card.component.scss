@@ -279,6 +279,7 @@
 // ── Terminar ejercicio ──────────────────────────────────
 .title.tappable {
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .position {

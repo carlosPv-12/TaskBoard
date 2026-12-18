@@ -1,4 +1,4 @@
-import { Component, LOCALE_ID, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, LOCALE_ID, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DecimalPipe, formatNumber } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -7,7 +7,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatMenuModule } from '@angular/material/menu';
+import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { DurationPipe } from '../../../shared/pipes/duration.pipe';
 import { targetText } from '../utils/target-text';
@@ -58,6 +58,9 @@ export class SessionExerciseCardComponent {
   readonly skip = output<void>();
   readonly reopen = output<void>();
   readonly toggle = output<void>();
+  readonly edit = output<void>();
+  readonly replace = output<void>();
+  private readonly moreMenu = viewChild(MatMenuTrigger);
 
   readonly state = computed(() => exerciseState(this.item()));
   /** Terminado o saltado, en un entreno en curso: la tarjeta se pliega. */
@@ -66,7 +69,7 @@ export class SessionExerciseCardComponent {
   readonly peek = signal(false);
   /** Con el cronómetro en marcha no se pliega nunca. */
   readonly expanded = computed(() => !this.live() || (!this.closed() && (this.open() || !!this.running())));
-  readonly tappable = computed(() => this.live() && (this.closed() || !this.expanded()));
+  readonly tappable = computed(() => true);
   readonly doneText = computed(() => doneSummary(this.item()));
   /** Llegó a las series de la rutina: se propone terminar (nunca se termina solo). */
   readonly suggestFinish = computed(() => reachedTarget(this.item()));
@@ -226,6 +229,7 @@ export class SessionExerciseCardComponent {
   headerTap(): void {
     if (this.closed()) this.peek.update(v => !v);
     else if (!this.expanded()) this.toggle.emit();
+    else this.moreMenu()?.openMenu(); // tocar el nombre de un ejercicio abierto: editar o cambiar por otro
   }
 
   startStopwatch(side: 1 | 2 = 1): void {

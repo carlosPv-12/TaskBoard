@@ -173,6 +173,17 @@ export class OfflineGymService {
     return of(this.pending()!.session.exercises.find(e => e.id === sessionExerciseId)!);
   }
 
+  replaceExercise(sessionExerciseId: number, exerciseId: number): Observable<SessionExercise> {
+    const exercise = (readJson<Exercise[]>(CATALOG_KEY) ?? []).find(e => e.id === exerciseId);
+    if (!exercise) return throwError(() => this.refusal('Sin conexión no se puede cambiar por ese ejercicio.'));
+    const item = this.pending()!.session.exercises.find(e => e.id === sessionExerciseId);
+    if (item && item.sets.length > 0) {
+      return throwError(() => this.refusal('Este ejercicio ya tiene series. Quítalas antes de cambiarlo por otro.'));
+    }
+    this.change(s => ops.replaceExercise(s, sessionExerciseId, exercise));
+    return of(this.pending()!.session.exercises.find(e => e.id === sessionExerciseId)!);
+  }
+
   removeExercise(sessionExerciseId: number): Observable<void> {
     this.change(s => ops.removeExercise(s, sessionExerciseId));
     return of(undefined);

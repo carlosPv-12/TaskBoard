@@ -451,6 +451,55 @@ public class WorkoutSessionsController : ControllerBase
         return Ok(MapToDto(session, includeExercises: true).Exercises.First(e => e.Id == item.Id));
     }
 
+    // PUT /api/workoutsessions/5/exercises/9/replace -> cambia el ejercicio por otro (máquina ocupada o que no hay)
+    [HttpPut("{sessionId}/exercises/{sessionExerciseId}/replace")]
+    public async Task<ActionResult<SessionExerciseDto>> ReplaceExercise(int sessionId, int sessionExerciseId, ReplaceSessionExerciseDto dto)
+    {
+        var userId = User.GetUserId();
+        var session = await LoadFullSessionAsync(sessionId, userId);
+        var item = session?.SessionExercises.FirstOrDefault(se => se.Id == sessionExerciseId);
+        if (session is null || item is null)
+        {
+            return NotFound();
+        }
+
+        if (session.Status == SessionStatus.Finished)
+        {
+            return Conflict(new { error = "Este entreno ya está terminado." });
+        }
+
+        var replacement = await _context.Exercises.FirstOrDefaultAsync(e => e.Id == dto.ExerciseId && e.UserId == userId);
+        if (replacement is null)
+        {
+            return BadRequest(new { error = "El ejercicio indicado no existe." });
+        }
+
+        if (item.ExerciseId != replacement.Id)
+        {
+            // Las series son de un ejercicio concreto: cambiarlo debajo las dejaría atribuidas a otro
+            if (item.Sets.Count > 0)
+            {
+                return Conflict(new { error = "Este ejercicio ya tiene series. Quítalas antes de cambiarlo por otro." });
+            }
+
+            Swap(item, item.Exercise?.Type, replacement);
+            await _context.SaveChangesAsync();
+        }
+
+        return Ok(MapToDto(session, includeExercises: true).Exercises.First(e => e.Id == item.Id));
+    }
+
+    /// <summary>Pone otro ejercicio en el mismo hueco: conserva el orden, el descanso y las notas; el objetivo solo si es del mismo tipo.</summary>
+    private static void Swap(SessionExercise item, ExerciseType? oldType, Exercise replacement)
+    {
+        item.ExerciseId = replacement.Id;
+        item.Exercise = replacement;
+        if (oldType is not null && oldType != replacement.Type)
+        {
+            item.TargetSets = item.TargetRepsMin = item.TargetRepsMax = item.TargetRir = item.TargetSeconds = null;
+        }
+    }
+
     private static void ApplyStatus(SessionExercise item, ExerciseStatus status, DateTime now, DateTime? completedAt = null)
     {
         if (item.Status == status && (status == ExerciseStatus.Pending || item.CompletedAt is not null)) return;
@@ -615,8 +664,10 @@ public class WorkoutSessionsController : ControllerBase
 
         session.ClientId = clientId;
 
-        var wantedIds = dto.Exercises.Select(x => x.ExerciseId).Distinct().ToList();
-        var owned = (await _context.Exercises.AsNoTracking()
+        var wantedIds = dto.Exercises.Select(x => x.ExerciseId)
+            .Concat(dto.Exercises.Where(x => x.ReplacesExerciseId is not null).Select(x => x.ReplacesExerciseId!.Value))
+            .Distinct().ToList();
+        var owned = (await _context.Exercises
             .Where(e => e.UserId == userId && wantedIds.Contains(e.Id))
             .ToListAsync()).ToDictionary(e => e.Id);
 
@@ -633,6 +684,19 @@ public class WorkoutSessionsController : ControllerBase
                 .Where(se => se.ExerciseId == item.ExerciseId && !matched.Contains(se))
                 .OrderBy(se => se.Order)
                 .FirstOrDefault();
+
+            // «Cambiar por otro» hecho en el móvil: ocupa el hueco del ejercicio que había en el servidor
+            if (target is null && item.ReplacesExerciseId is { } replaced)
+            {
+                target = session.SessionExercises
+                    .Where(se => se.ExerciseId == replaced && !matched.Contains(se) && se.Sets.Count == 0)
+                    .OrderBy(se => se.Order)
+                    .FirstOrDefault();
+                if (target is not null)
+                {
+                    Swap(target, owned.GetValueOrDefault(replaced)?.Type, exercise);
+                }
+            }
             if (target is null)
             {
                 target = new SessionExercise
@@ -672,6 +736,13 @@ public class WorkoutSessionsController : ControllerBase
                     CreatedAt = Clamp(set.CreatedAt ?? now, now)
                 });
             }
+        }
+
+        // La lista del móvil es la que vale: lo que quitó (o cambió por otro) allí no se queda aquí
+        foreach (var leftover in session.SessionExercises.Where(se => se.Id != 0 && !matched.Contains(se)).ToList())
+        {
+            _context.SessionExercises.Remove(leftover);
+            session.SessionExercises.Remove(leftover);
         }
 
         if (dto.FinishedAt is { } finished && session.Status == SessionStatus.InProgress)

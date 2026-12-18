@@ -155,6 +155,24 @@ export class WorkoutSessionService {
       );
   }
 
+  /** «Cambiar por otro»: el nuevo ocupa el hueco del ejercicio. Sin conexión queda en el móvil. */
+  replaceExercise(sessionId: number, sessionExerciseId: number, exerciseId: number): Observable<SessionExercise> {
+    if (this.offline.isLocal(sessionId)) return this.offline.replaceExercise(sessionExerciseId, exerciseId);
+
+    return this.http
+      .put<SessionExercise>(`${this.baseUrl}/${sessionId}/exercises/${sessionExerciseId}/replace`, { exerciseId })
+      .pipe(
+        tap(updated =>
+          this.offline.patchSnapshot(sessionId, s => ({ ...s, exercises: s.exercises.map(e => (e.id === updated.id ? updated : e)) }))
+        ),
+        catchError(error =>
+          isOfflineError(error) && this.offline.adopt(sessionId)
+            ? this.offline.replaceExercise(sessionExerciseId, exerciseId)
+            : throwError(() => error)
+        )
+      );
+  }
+
   // ── Series ──────────────────────────────────────────────
   addSet(sessionId: number, sessionExerciseId: number, request: CreateWorkoutSetRequest): Observable<WorkoutSet> {
     if (this.offline.isLocal(sessionId)) return this.offline.addSet(sessionExerciseId, request);

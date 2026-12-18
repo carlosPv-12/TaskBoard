@@ -141,6 +141,20 @@ const dialogs = [
   }],
   ['dialogo-medicion', '/settings/body', p => p.locator('button.add').first().click()],
   ['dialogo-terminar-entreno', `/gym/sessions/${active?.id}`, p => p.locator('.finish-btn').click()],
+  ['dialogo-cambiar-ejercicio', `/gym/sessions/${active?.id}`, async p => {
+    // Un pendiente sin series: si está plegado el primer toque lo abre; el segundo abre el menú
+    const title = p.locator('app-session-exercise-card:has(article[data-state="pending"]) .title').first();
+    await title.click();
+    if (!(await p.getByRole('menuitem', { name: /Cambiar por otro/ }).isVisible().catch(() => false))) await title.click();
+    await p.getByRole('menuitem', { name: /Cambiar por otro/ }).click();
+  }],
+  ['dialogo-editar-desde-entreno', `/gym/sessions/${active?.id}`, async p => {
+    const title = p.locator('app-session-exercise-card:has(article[data-state="pending"]) .title').first();
+    await title.click();
+    if (!(await p.getByRole('menuitem', { name: /Editar ejercicio/ }).isVisible().catch(() => false))) await title.click();
+    await p.getByRole('menuitem', { name: /Editar ejercicio/ }).click();
+  }],
+  ['dialogo-ejercicio-tocar-fila', '/gym/exercises', p => p.locator('button.main').first().click()],
   ['dialogo-ejercicio-editar', '/gym/exercises', async p => {
     await p.locator('button[aria-label^="Acciones para"]').first().click();
     await p.getByRole('menuitem', { name: /editar/i }).first().click();
@@ -154,7 +168,7 @@ const dialogs = [
     await p.getByPlaceholder('Busca por nombre o grupo muscular').fill('zzz');
     await p.getByRole('option', { name: /crear ejercicio nuevo/i }).click();
   }],
-  ['ajustes-entreno-desplegable', '/settings/gym', p => p.locator('app-gym-settings mat-form-field').click({ position: { x: 100, y: 25 } })],
+  ['ajustes-entreno-desplegable', '/settings/gym', p => p.locator('app-gym-settings mat-form-field').first().click({ position: { x: 100, y: 25 } })],
   ['dialogo-clasificar', '/gym/exercises', p => p.getByRole('button', { name: /clasificar/i }).first().click()]
 ];
 

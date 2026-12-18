@@ -283,3 +283,25 @@ Workflow `.github/workflows/desplegar.yml` y pasos en el README («Despliegue au
 - Si el entreno se empezó con conexión y se cortó, el estado de los ejercicios también se guarda en el móvil y llega con el resto al enviarse.
 
 **Pruebas:** `dotnet test` 175/175 (7 nuevas en `ExerciseStatusTests`: estados, reabrir, idempotencia, 409/404, resumen, conector, migración de datos ejecutando su SQL en SQLite y sincronización sin conexión). `test:mobile` 360/390/412 sin fallos (con un entreno de ejercicios hecho, saltado y a medias). `tests/terminar-ejercicio.mjs` (nuevo, 27 comprobaciones en el navegador, incluido sin conexión) y `offline-gym.mjs` correctos. Captura: `docs/capturas/entreno-tres-estados.png`. APK **1.7 (versionCode 8)** compilado, **sin publicar**. Parado antes de desplegar.
+- **(18 dic, en el gimnasio) Descanso que falta:** hay ejercicios sin descanso (los que no vienen de una rutina con objetivo o los añadidos a mano al entreno), y entonces no salta el temporizador. Usar un descanso por defecto cuando no hay objetivo: 120 s en básicos (sentadilla, peso muerto, press, remo, dominadas) y 75 s en el resto, configurable en Ajustes → Entreno. Revisar también los ejercicios de las rutinas que hayan quedado sin `RestSeconds`.
+- **(18 dic) No se pueden editar los ejercicios:** Carlos no encuentra cómo cambiar el nombre ni nada de un ejercicio. Comprobar en el APK, a 360 px, que en la pestaña Ejercicios al tocar un ejercicio se abre "Editar" (nombre, grupo, tipo de carga, secundarios). Desde un entreno en curso: tocar el nombre del ejercicio → "Editar ejercicio" y "Cambiar por otro" (por si la máquina está ocupada o no existe en su gimnasio).
+
+## 2026-12-18 · main · descanso por defecto y editar / «Cambiar por otro» (dentro de la 1.7)
+**Descanso por defecto**
+- Ajustes → Entreno: «Ejercicios básicos» (120 s) y «Resto» (75 s), de 15 a 900 s. Migración `RestDefaults` (solo añade dos columnas a `UserProfiles`; null = el valor de fábrica, así que quien no lo toca sigue los cambios futuros; SQL en `fase-2-resultado.md`).
+- Tras cada serie: el descanso del objetivo de la rutina si lo tiene (0 = sin descanso, se respeta) y, si no, el de Ajustes según el ejercicio sea básico o no. Básico = el nombre trae sentadilla, peso muerto, press, remo, dominada (y equivalentes en inglés); no cuentan los de aislamiento (press francés, aperturas, curl, extensiones...). Se decide por nombre (`utils/rest-defaults.ts`): no hay campo «básico» en el catálogo.
+- Se guarda una copia en el móvil, así que el descanso por defecto funciona sin conexión.
+- **Rutinas sin `RestSeconds`:** no se ha tocado ningún dato; esos ejercicios usan ahora el descanso por defecto al entrenar, que es justo lo que faltaba. Si quieres un descanso concreto en uno, se pone en el editor de la rutina.
+
+**Editar ejercicios**
+- Pestaña Ejercicios: tocar un ejercicio abre «Editar» (antes abría su progreso y «Editar» estaba escondido en el menú ⋮, por eso no se encontraba). «Ver progreso» pasa al menú. Comprobado a 360/390/412 px.
+- En el entreno: tocar el nombre de un ejercicio abierto saca «Editar ejercicio», «Cambiar por otro» y el resto del menú; también están en el ⋮. Editar cambia el ejercicio del catálogo (vale para todos los entrenos) y se refleja al momento.
+
+**Cambiar por otro**
+- `PUT /api/WorkoutSessions/{id}/exercises/{ejercicio}/replace`. El nuevo ocupa el hueco: conserva orden, descanso, notas y estado; el objetivo solo si es del mismo tipo (fuerza ↔ tiempo lo borra). La lista del diálogo saca primero los del mismo grupo muscular.
+- **Decisión:** solo se puede cambiar un ejercicio **sin series** (con series, 409 y el menú sale desactivado). Cambiarlo debajo dejaría series de un ejercicio atribuidas a otro; si hay series, se quitan antes.
+- **Sin conexión:** el cambio queda en la copia del móvil y viaja en el envío (`replacesExerciseId`), así el servidor lo pone en el mismo hueco, sin dejar el antiguo.
+- **Cambio de comportamiento del envío sin conexión:** la lista del móvil es ahora la que vale del todo: lo que se quitó o se cambió en el móvil en un entreno que ya estaba en el servidor también desaparece allí (antes un ejercicio quitado sin conexión se quedaba). Solo afecta a entrenos enviados desde la app 1.6/1.7 en curso; los entrenos terminados no se tocan.
+- **Límite:** editar un ejercicio (nombre, grupo…) sí necesita conexión; sin ella sale un aviso.
+
+**Pruebas:** `dotnet test` 181/181 (6 nuevas en `ExerciseEditTests`). `test:mobile` 360/390/412: 150 comprobaciones, 0 fallos (3 diálogos nuevos y los campos nuevos de Ajustes → Entreno). `tests/cambiar-ejercicio.mjs` (nuevo, 17 comprobaciones: editar desde Ejercicios y desde el entreno, «Cambiar por otro» con y sin conexión —entreno empezado sin conexión, cambio, series, terminar, envío sin duplicar—, descanso 90/75/120 s y Ajustes). `terminar-ejercicio.mjs` y `offline-gym.mjs` siguen correctos. APK **1.7 (versionCode 8)** recompilado con esto, **sin publicar**.

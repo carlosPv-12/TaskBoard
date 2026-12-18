@@ -947,6 +947,12 @@ namespace TaskBoard.Api.Migrations
                         .HasPrecision(5, 1)
                         .HasColumnType("decimal(5,1)");
 
+                    b.Property<int?>("RestBasicSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("RestOtherSeconds")
+                        .HasColumnType("int");
+
                     b.Property<int?>("Sex")
                         .HasColumnType("int");
 

@@ -126,6 +126,8 @@
         [busy]="busyIds().has(item.id)"
         (addSet)="addSet(item, $event)"
         (deleteSet)="deleteSet(item, $event)"
+        (edit)="editExercise(item)"
+        (replace)="replaceExercise(item)"
         (remove)="removeExercise(item)" />
     } @empty {
       <div class="state compact">

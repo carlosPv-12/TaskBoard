@@ -30,4 +30,10 @@ public class UserProfile
 
     /// <summary>Hábito que se marca al terminar un entreno: null = el llamado "Gimnasio"; 0 = ninguno.</summary>
     public int? GymHabitId { get; set; }
+
+    /// <summary>Descanso (s) entre series cuando el ejercicio no tiene objetivo, en los básicos; null = 120.</summary>
+    public int? RestBasicSeconds { get; set; }
+
+    /// <summary>Lo mismo en el resto de ejercicios; null = 75.</summary>
+    public int? RestOtherSeconds { get; set; }
 }

@@ -35,7 +35,7 @@
     <ul class="list">
       @for (exercise of item.exercises; track exercise.id) {
         <li [class.busy]="busyId() === exercise.id">
-          <button type="button" class="main" (click)="openProgress(exercise)">
+          <button type="button" class="main" (click)="edit(exercise)" [attr.aria-label]="'Editar ' + exercise.name">
             <span class="name">{{ exercise.name }}</span>
             <span class="meta">{{ loadLabel(exercise) }} · {{ muscles(exercise) }}</span>
             @if (overview().get(exercise.id); as info) {
@@ -56,6 +56,7 @@
           </button>
           <mat-menu #menu="matMenu" xPosition="before">
             <button mat-menu-item (click)="edit(exercise)"><mat-icon>edit</mat-icon><span>Editar</span></button>
+            <button mat-menu-item (click)="openProgress(exercise)"><mat-icon>show_chart</mat-icon><span>Ver progreso</span></button>
             <button mat-menu-item (click)="remove(exercise)"><mat-icon>delete</mat-icon><span>Eliminar</span></button>
           </mat-menu>
         </li>

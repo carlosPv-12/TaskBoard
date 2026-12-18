@@ -44,6 +44,10 @@ export interface SessionExercise {
   /** Pendiente, terminado o saltado. «A medias» = pendiente con series. */
   status: ExerciseStatus;
   completedAt: string | null;
+  /** Solo en el móvil: añadido sin conexión, el servidor no lo conoce todavía. */
+  localOnly?: boolean;
+  /** Solo en el móvil: el ejercicio que el servidor tenía en este hueco antes de «Cambiar por otro». */
+  replacedFrom?: number | null;
   sets: WorkoutSet[];
 }
 

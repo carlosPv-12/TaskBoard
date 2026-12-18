@@ -27,7 +27,7 @@ public class GymSettingsController : ControllerBase
         var userId = User.GetUserId();
         var profile = await _context.UserProfiles.FirstOrDefaultAsync(p => p.UserId == userId);
 
-        return Ok(new GymSettingsDto { GymHabitId = profile?.GymHabitId });
+        return Ok(Map(profile));
     }
 
     [HttpPut]
@@ -50,8 +50,18 @@ public class GymSettingsController : ControllerBase
         }
 
         profile.GymHabitId = dto.GymHabitId;
+        // Los valores por defecto no se guardan: si algún día cambian, los sigue quien no los tocó
+        profile.RestBasicSeconds = dto.RestBasicSeconds == GymSettingsDto.DefaultBasicRest ? null : dto.RestBasicSeconds;
+        profile.RestOtherSeconds = dto.RestOtherSeconds == GymSettingsDto.DefaultOtherRest ? null : dto.RestOtherSeconds;
         await _context.SaveChangesAsync();
 
-        return Ok(new GymSettingsDto { GymHabitId = profile.GymHabitId });
+        return Ok(Map(profile));
     }
+
+    private static GymSettingsDto Map(UserProfile? profile) => new()
+    {
+        GymHabitId = profile?.GymHabitId,
+        RestBasicSeconds = profile?.RestBasicSeconds ?? GymSettingsDto.DefaultBasicRest,
+        RestOtherSeconds = profile?.RestOtherSeconds ?? GymSettingsDto.DefaultOtherRest
+    };
 }

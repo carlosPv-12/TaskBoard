@@ -36,6 +36,9 @@ public class OfflineExerciseDto
 {
     public int ExerciseId { get; set; }
 
+    /// <summary>Si en el móvil se cambió por otro un ejercicio que el servidor ya tenía: cuál era.</summary>
+    public int? ReplacesExerciseId { get; set; }
+
     /// <summary>Null = no tocar (clientes antiguos).</summary>
     public ExerciseStatus? Status { get; set; }
     public DateTime? CompletedAt { get; set; }

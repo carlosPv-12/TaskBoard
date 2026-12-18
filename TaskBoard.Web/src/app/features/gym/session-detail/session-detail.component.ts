@@ -21,6 +21,8 @@ import {
 import { normalizeText } from '../../../shared/utils/normalize-text';
 import { parseIsoDate } from '../../../shared/utils/local-date';
 import { DurationPipe } from '../../../shared/pipes/duration.pipe';
+import { ExerciseDialogComponent, ExerciseDialogData } from '../exercise-dialog/exercise-dialog.component';
+import { ReplaceExerciseData, ReplaceExerciseDialogComponent } from '../replace-exercise-dialog/replace-exercise-dialog.component';
 import { FinishDialogComponent } from '../finish-dialog/finish-dialog.component';
 import { RestControlsComponent } from '../rest-controls/rest-controls.component';
 import { ActiveSessionService } from '../services/active-session.service';
@@ -35,6 +37,8 @@ import { WorkoutSessionService } from '../services/workout-session.service';
 import { Exercise } from '../models/exercise.models';
 import { Routine } from '../models/routine.models';
 import { ExerciseStatus, SessionExercise, WorkoutSession } from '../models/workout-session.models';
+import { UpdateExerciseRequest } from '../models/exercise.models';
+import { GymSettingsService } from '../services/gym-settings.service';
 import { exerciseState, sessionProgress } from '../utils/exercise-progress';
 
 @Component({
@@ -69,6 +73,7 @@ export class SessionDetailComponent {
   protected readonly active = inject(ActiveSessionService);
   private readonly dayPrompts = inject(DayPromptsService);
   protected readonly rest = inject(RestTimerService);
+  private readonly gymSettings = inject(GymSettingsService);
 
   /** Llega desde la URL (/gym/sessions/:id) gracias a withComponentInputBinding(). */
   readonly id = input.required<string>();
@@ -132,6 +137,9 @@ export class SessionDetailComponent {
   });
 
   constructor() {
+    // El descanso por defecto (Ajustes → Entreno); sin conexión vale la copia guardada
+    this.gymSettings.get().subscribe({ error: () => undefined });
+
     // La barra fija «Entreno en curso» enseña el mismo progreso: se mantiene al día con lo que se hace aquí
     effect(() => {
       const current = this.session();
@@ -331,6 +339,86 @@ export class SessionDetailComponent {
       });
   }
 
+  // ── Editar o cambiar un ejercicio ───────────────────────
+  /** Edita el ejercicio del catálogo (nombre, grupo, tipo de carga...): cambia también en todos los entrenos. */
+  editExercise(item: SessionExercise): void {
+    const exercise = this.catalog().find(e => e.id === item.exerciseId);
+    if (!exercise) {
+      this.notify('Sin conexión no se puede editar este ejercicio.');
+      return;
+    }
+    const otherNames = this.catalog().filter(e => e.id !== exercise.id).map(e => e.name);
+
+    this.dialog
+      .open<ExerciseDialogComponent, ExerciseDialogData, UpdateExerciseRequest>(ExerciseDialogComponent, {
+        width: '440px',
+        data: { exercise, otherNames }
+      })
+      .afterClosed()
+      .pipe(
+        filter((request): request is UpdateExerciseRequest => request !== undefined),
+        switchMap(request => this.exerciseService.update(exercise.id, request).pipe(map(() => request)))
+      )
+      .subscribe({
+        next: request => {
+          this.catalog.update(list => list.map(e => (e.id === exercise.id ? { ...e, ...request } : e)));
+          this.session.update(s =>
+            s
+              ? {
+                  ...s,
+                  exercises: s.exercises.map(e =>
+                    e.exerciseId === exercise.id
+                      ? {
+                          ...e,
+                          exerciseName: request.name,
+                          exerciseType: request.type,
+                          loadMode: request.loadMode ?? e.loadMode,
+                          bodyweightFactor: request.bodyweightFactor ?? null,
+                          isUnilateral: request.isUnilateral ?? e.isUnilateral
+                        }
+                      : e
+                  )
+                }
+              : s
+          );
+          this.notify('Ejercicio actualizado');
+        },
+        error: (error: HttpErrorResponse) =>
+          this.notify(
+            error.status === 0 ? 'Sin conexión: no se puede editar el ejercicio ahora.' : this.apiError(error, 'No se pudo actualizar el ejercicio.')
+          )
+      });
+  }
+
+  /** «Cambiar por otro»: la máquina está ocupada o no existe en tu gimnasio. */
+  replaceExercise(item: SessionExercise): void {
+    const session = this.session();
+    if (!session) return;
+
+    const inSession = new Set(session.exercises.map(e => e.exerciseId));
+    const current = this.catalog().find(e => e.id === item.exerciseId);
+
+    this.dialog
+      .open<ReplaceExerciseDialogComponent, ReplaceExerciseData, Exercise>(ReplaceExerciseDialogComponent, {
+        width: '440px',
+        data: { name: item.exerciseName, muscleGroup: current?.muscleGroup ?? null, options: this.catalog().filter(e => !inSession.has(e.id)) }
+      })
+      .afterClosed()
+      .pipe(
+        filter((chosen): chosen is Exercise => !!chosen),
+        tap(() => this.setIn(this.busyIds, item.id, true)),
+        switchMap(chosen => this.sessionService.replaceExercise(session.id, item.id, chosen.id)),
+        finalize(() => this.setIn(this.busyIds, item.id, false))
+      )
+      .subscribe({
+        next: updated => {
+          this.updateExercise(item.id, () => updated);
+          this.notify(`Cambiado por «${updated.exerciseName}»`);
+        },
+        error: (error: HttpErrorResponse) => this.notify(this.apiError(error, 'No se pudo cambiar el ejercicio.'))
+      });
+  }
+
   // ── Estado de cada ejercicio ────────────────────────────
   /** Un ejercicio pendiente se muestra desplegado si es el actual o si se abrió a mano. */
   isOpen(item: SessionExercise): boolean {
@@ -405,8 +493,9 @@ export class SessionDetailComponent {
         next: set => {
           this.updateExercise(item.id, e => ({ ...e, sets: [...e.sets, set] }));
           // Descanso del objetivo de la rutina: solo en entrenos en curso
-          if (item.restSeconds && this.session()?.status === 'InProgress') {
-            this.rest.start(item.restSeconds, item.exerciseName);
+          const rest = this.gymSettings.restFor(item);
+          if (rest > 0 && this.session()?.status === 'InProgress') {
+            this.rest.start(rest, item.exerciseName);
           }
         },
         error: (error: HttpErrorResponse) => this.notify(this.apiError(error, 'No se pudo registrar la serie.'))

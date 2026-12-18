@@ -909,3 +909,39 @@ END;
 COMMIT;
 GO
 ```
+
+
+### RestDefaults (descanso por defecto): solo dos columnas nuevas, sin tocar datos
+
+```sql
+Build started...
+Build succeeded.
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218131926_RestDefaults'
+)
+BEGIN
+    ALTER TABLE [UserProfiles] ADD [RestBasicSeconds] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218131926_RestDefaults'
+)
+BEGIN
+    ALTER TABLE [UserProfiles] ADD [RestOtherSeconds] int NULL;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261218131926_RestDefaults'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261218131926_RestDefaults', N'10.0.12');
+END;
+
+COMMIT;
+GO
+```
