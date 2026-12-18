@@ -298,6 +298,10 @@ public class AppDbContext : DbContext
         entity.Property(s => s.Notes).HasMaxLength(1000);
         entity.Property(s => s.BodyWeightKg).HasPrecision(5, 2);
         entity.HasIndex(s => new { s.UserId, s.Status });
+        entity.Property(s => s.ClientId).HasMaxLength(40);
+        entity.HasIndex(s => new { s.UserId, s.ClientId })
+            .IsUnique()
+            .HasFilter("[ClientId] IS NOT NULL");
     });
 
     modelBuilder.Entity<RoutineExercise>().Property(re => re.Notes).HasMaxLength(300);

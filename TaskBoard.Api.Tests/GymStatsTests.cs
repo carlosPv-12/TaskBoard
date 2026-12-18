@@ -35,6 +35,41 @@ public class GymStatsTests
         Enumerable.Range(0, count).Select(i => weekStart.AddDays(i));
 
     [Fact]
+    public void Dos_entrenos_el_mismo_dia_cuentan_como_un_dia()
+    {
+        var thisWeek = new DateOnly(2026, 12, 14);
+        var dates = Days(thisWeek.AddDays(-7), 4).Concat(Days(thisWeek.AddDays(-7), 4)); // 8 entrenos en 4 días
+
+        Assert.Equal(0, GymStatsService.Streak(dates, thisWeek));
+    }
+
+    [Fact]
+    public async Task La_racha_es_la_del_habito_del_gimnasio_con_su_objetivo_y_sus_dias()
+    {
+        using var db = new TestDb();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var monday = HabitProgress.StartOfWeek(today);
+
+        using (var c = db.Context())
+        {
+            // Hábito de 3 a la semana, creado hace 5 semanas; cumplido las 2 semanas anteriores
+            var habit = new Habit { UserId = TestDb.Me, Name = "Gimnasio", TimesPerWeek = 3, CreatedAt = DateTime.UtcNow.AddDays(-35) };
+            foreach (var week in new[] { -7, -14 })
+                for (var d = 0; d < 3; d++)
+                    habit.Logs.Add(new HabitLog { Date = monday.AddDays(week + d), Completed = true });
+            c.Habits.Add(habit);
+            c.SaveChanges();
+        }
+
+        var overview = await GymStatsService.OverviewAsync(db.Context(), TestDb.Me, 1, today);
+        Assert.Equal((3, 2, "weeks"), (overview.WeeklyTarget, overview.StreakWeeks, overview.StreakUnit));
+
+        // Sin hábito (otra cuenta) se usan los entrenos con el objetivo por defecto
+        var other = await GymStatsService.OverviewAsync(db.Context(), TestDb.Other, 1, today);
+        Assert.Equal((GymStatsService.WeeklyTarget, 0), (other.WeeklyTarget, other.StreakWeeks));
+    }
+
+    [Fact]
     public void Racha_de_semanas_cumpliendo()
     {
         var thisWeek = new DateOnly(2026, 12, 14);

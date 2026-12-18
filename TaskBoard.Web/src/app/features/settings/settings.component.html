@@ -45,5 +45,10 @@
     <button type="button" class="row row-link logout" (click)="logout()">Cerrar sesión</button>
   </div>
 
-  <p class="version">TaskBoard</p>
+  <p class="version">{{ versionText() }}</p>
+  @if (updates.newer(); as latest) {
+    <button type="button" class="update-link" (click)="updates.download()">
+      Actualizar a la {{ latest.versionName }}
+    </button>
+  }
 </section>

@@ -4,6 +4,8 @@ import { Router } from '@angular/router';
 import { Observable, finalize, firstValueFrom, from, map, shareReplay, tap, throwError, timeout } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthRequest, AuthResponse } from './auth.models';
+import { CACHE_PREFIX } from '../offline/durable-json';
+import { LOGOUT_REASON_KEY, persistentStorage } from './session-store';
 
 const TOKEN_KEY = 'taskboard_token';
 const REFRESH_KEY = 'taskboard_refresh_token';
@@ -21,11 +23,12 @@ export class AuthService {
 
   /**
    * Dónde vive la sesión:
-   *  - localStorage: "Mantener la sesión iniciada" (sobrevive a cerrar el navegador; el refresh token dura 30 días).
+   *  - persistentStorage: "Mantener la sesión iniciada" (localStorage en el navegador; Preferences en la app de
+   *    Android, porque el localStorage del WebView pierde escrituras si Android mata el proceso).
    *  - sessionStorage: se borra al cerrar el navegador (útil en un ordenador que no es tuyo).
-   * Al arrancar se detecta cuál tiene la sesión; si ninguna, se usa localStorage.
+   * Al arrancar se detecta cuál tiene la sesión; si ninguna, se usa el persistente.
    */
-  private storage: Storage = sessionStorage.getItem(REFRESH_KEY) ? sessionStorage : localStorage;
+  private storage: Storage = sessionStorage.getItem(REFRESH_KEY) ? sessionStorage : persistentStorage;
 
   // Estado interno (escribible solo desde aquí)
   private readonly _token = signal<string | null>(this.storage.getItem(TOKEN_KEY));
@@ -153,16 +156,23 @@ export class AuthService {
    * Cierra la sesión. Con revoke=true (botón "Cerrar sesión") avisa al servidor para invalidar el
    * refresh token; con false (sesión ya inválida) solo limpia el estado local.
    */
-  logout(revoke = true): void {
+  logout(revoke = true, reason?: string): void {
     const refreshToken = this.storage.getItem(REFRESH_KEY) ?? this._refreshToken();
     if (revoke && refreshToken) {
       // Fire-and-forget: si falla (offline), el usuario sale igualmente y el token caducará solo.
       this.http.post(`${this.baseUrl}/logout`, { refreshToken }).subscribe({ error: () => undefined });
     }
 
-    this.clear(localStorage);
+    this.clear(persistentStorage);
     this.clear(sessionStorage);
-    this.storage = localStorage;
+    // Las copias de datos de esta cuenta no se quedan para la siguiente (un entreno sin enviar sí: es de su dueño)
+    [...Array(persistentStorage.length).keys()]
+      .map(i => persistentStorage.key(i))
+      .filter((key): key is string => key?.startsWith(CACHE_PREFIX) === true)
+      .forEach(key => persistentStorage.removeItem(key));
+    this.storage = persistentStorage;
+    // Si la sesión se cierra sola, queda apuntado por qué: la pantalla de acceso lo muestra
+    if (reason) persistentStorage.setItem(LOGOUT_REASON_KEY, JSON.stringify({ reason, at: new Date().toISOString() }));
     this._token.set(null);
     this._refreshToken.set(null);
     this._email.set(null);
@@ -172,19 +182,29 @@ export class AuthService {
   /** remember definido = login (elige dónde guardar); undefined = renovación (sigue en el mismo sitio). */
   private saveSession(response: AuthResponse, remember?: boolean): void {
     if (remember !== undefined) {
-      const target = remember ? localStorage : sessionStorage;
+      const target = remember ? persistentStorage : sessionStorage;
       if (target !== this.storage) {
         this.clear(this.storage); // que no quede una sesión vieja en el otro almacenamiento
         this.storage = target;
       }
     }
 
+    persistentStorage.removeItem(LOGOUT_REASON_KEY);
     this.storage.setItem(TOKEN_KEY, response.token);
     this.storage.setItem(REFRESH_KEY, response.refreshToken);
     this.storage.setItem(EMAIL_KEY, response.email);
     this._token.set(response.token);
     this._refreshToken.set(response.refreshToken);
     this._email.set(response.email);
+  }
+
+  /** Por qué se cerró sola la última sesión (null si no pasó o ya se mostró). */
+  lastLogoutReason(): { reason: string; at: string } | null {
+    try {
+      return JSON.parse(persistentStorage.getItem(LOGOUT_REASON_KEY) ?? 'null');
+    } catch {
+      return null;
+    }
   }
 
   private loadFromStorage(): void {

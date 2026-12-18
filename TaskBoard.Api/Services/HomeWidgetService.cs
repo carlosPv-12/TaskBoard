@@ -53,7 +53,7 @@ public class HomeWidgetService(
 
         return new(routine, active, overview.StreakWeeks, overview.Weeks.Sum(w => w.Sessions), overview.WeeklyTarget,
             overview.RecentRecords.Take(3).ToList(),
-            Improved(await SetHistory.LoadAsync(context, userId), today));
+            Improved(await SetHistory.LoadAsync(context, userId), today), overview.StreakUnit);
     }
 
     /// <summary>Ejercicios cuyo mejor 1RM estimado de los últimos 30 días supera al anterior.</summary>

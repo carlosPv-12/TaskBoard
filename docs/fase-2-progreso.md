@@ -211,3 +211,47 @@
 **Decisiones técnicas**
 - Se exige la huella en todos los firmantes de todos los bloques: comprobar uno solo se podría esquivar.
 - Sin huella configurada no se publica nada.
+
+## 2026-12-17 23:58 · Fallos encontrados por Carlos (pendientes)
+- **Ajustes → Entreno:** el desplegable "Hábito que se marca al terminar un entreno" se abre estrechísimo (unos 50 px): las opciones salen cortadas letra a letra («A (e lla «», «N», «Le»…). Hacer que el panel del select tenga al menos el ancho del campo y que el campo ocupe el ancho de la tarjeta. Añadirlo a test:mobile.
+- **Cerebro:** el contador "Capturas sin procesar" cuenta `00-Bandeja/Capturas/README.md` como captura (sale 1 con la bandeja vacía). Ignorar README.md y la subcarpeta `procesadas/`; contar solo archivos con `estado: pendiente` en el frontmatter.
+- **Ajustes:** debajo de "Cerrar sesión", junto a "TaskBoard", mostrar la versión instalada (versionName y versionCode en el APK; en la web, la del build) y, si hay una más nueva, "Actualizar a la X".
+- **Confirmado en el APK 1.5 (18 dic):** el desplegable de Ajustes → Entreno sigue saliendo estrecho.
+
+## 2026-12-18 · fix/fase-2-3 · 1, sesión que no se mantiene en el APK 1.5 (diagnóstico)
+**Cómo se investigó:** emulador Android (API 36) con el APK de depuración apuntando a una API local, controlando el WebView por DevTools (sin móvil conectado, no se pudo mirar el de Carlos). Producción: `/api/app/version` da 1.5, el preflight CORS desde `https://localhost` admite `X-Device-Id` y `/api/Auth/refresh` responde 401 con cuerpo `{"error":"Sesión no válida…"}` a un token falso; el servidor es el nuevo.
+
+**Lo que está bien:** el `deviceId` persiste (Preferences, `taskboard_device`); el refresh token está en `localStorage` y sobrevive a cerrar la app; matar la app con el access token caducado y reabrirla renueva sin pedir login.
+
+**Causa encontrada (la única reproducida):** el `localStorage` del WebView **no es duradero**. Con `am force-stop` justo después de escribir, faltaron claves en `localStorage` (`j1`, `j2`) y `Preferences` las conservó todas. El refresh token rota en cada renovación: si Android mata la app poco después de renovar (algo habitual al abrirla, mirar y cerrarla), queda guardado el token ya gastado. El servidor perdona un token perdido (ADR 0004), pero no si ya se había usado su sustituto ni pasados 7 días, y entonces cierra todas las sesiones del dispositivo.
+
+**Lo que no pude comprobar:** que sea *esta* la causa en el móvil de Carlos (no pude verlo ni ver su registro de seguridad). Por eso, además del arreglo, la pantalla de acceso dice ahora por qué se cerró la sesión («el servidor no reconoció la sesión» / «no había sesión guardada»), y Ajustes → Conexiones → Sesiones guarda los eventos de seguridad del servidor (reutilización, otro dispositivo).
+
+**Arreglo:** en la app, la sesión vive en `Preferences` (almacén en memoria que escribe en orden a SharedPreferences) con migración desde el `localStorage` de la 1.5, sin cerrar la sesión a nadie. Comprobado en el emulador: tras instalar encima, las claves pasaron a Preferences y la app siguió dentro; reabrir tras `force-stop` mantiene la sesión.
+
+## 2026-12-18 · fix/fase-2-3 · 2, arreglos apuntados
+- **Desplegable de Ajustes → Entreno:** el campo ocupa la tarjeta y el panel nunca baja de 240 px ni del ancho del campo. `test:mobile` lo mide a 360/390/412 (tarjeta, campo, panel y opciones cortadas).
+- **Versión en Ajustes:** «TaskBoard 1.5 (6)» en la app, «TaskBoard 1.6 · web» en el navegador (`environment.version`, súbela con cada release) y, si hay APK más nuevo, «Actualizar a la X» (también tras «Ahora no»).
+- **Capturas sin procesar:** solo cuentan los archivos directos de la bandeja con `estado: pendiente`; el README y `procesadas/` no. Con tests.
+- **Semana de descarga:** el widget Plan 2027 lee `10-Plan-2027/Semanas-de-descarga.md` (lista `descargas` del encabezado) y avisa durante la semana y 14 días antes. Solo para la cuenta que ve el cerebro. Con tests y comprobado contra el archivo real.
+- **Racha del gimnasio:** no cuadraba porque usaba un objetivo fijo de 5 entrenos y contaba entrenos (dos en un día, dos). Ahora usa el hábito del gimnasio (el elegido en Ajustes o «Gimnasio»): su objetivo semanal, sus días marcados y su unidad (semanas, o días si es diario), con `HabitProgress`, la misma cuenta que la pantalla de hábitos. Sin hábito, queda como antes pero contando días distintos.
+
+## 2026-12-18 · fix/fase-2-3 · 3, gimnasio sin conexión
+**Hecho:** empezar, apuntar series y terminar sin cobertura; copia local durable; envío automático (al volver la conexión, al abrir la app y cada 30 s) con `PUT /api/WorkoutSessions/offline/{clientId}` idempotente (migración `WorkoutClientId`, solo añade; SQL en `fase-2-resultado.md`). Aviso discreto de «sin conexión».
+
+**Decisiones técnicas**
+- El entreno entero viaja en un solo envío y el servidor deja exactamente esas series: reenviar da el mismo resultado. Un entreno empezado con conexión que se corta se «adopta» con su id real.
+- Una sola copia pendiente a la vez; sin conexión no hay sugerencias de progresión ni resumen (llega tras el envío).
+- Las rutinas y el catálogo se guardan al abrirlos con conexión y se borran al cerrar sesión; el entreno sin enviar no, y solo se envía a su cuenta.
+- Un error del servidor (no de red) no se reintenta solo: sale un aviso con «Reintentar».
+- Pruebas: 6 de servidor nuevas (`OfflineSessionTests`) y `tests/offline-gym.mjs` en el navegador con la red cortada.
+- No probado: el flujo completo sin conexión dentro del APK (sí la migración de sesión y que el plugin de voz abre el reconocedor del sistema).
+
+## 2026-12-18 · fix/fase-2-3 · 4, «+ Idea» por voz
+Botón de micrófono en la hoja «+ Idea». Android: `DictationPlugin` (reconocimiento del sistema, sin permiso de micrófono para la app; comprobado en el emulador que abre el reconocedor). Navegador: `SpeechRecognition` si existe. En español; si no hay ninguno, no aparece. Probado en el navegador con una API de voz simulada. **No probado dictando de verdad** (el emulador no oye).
+
+## 2026-12-18 · fix/fase-2-3 · 5, despliegue automático
+Workflow `.github/workflows/desplegar.yml` y pasos en el README («Despliegue automático»). No se ha tocado Coolify ni se han creado secretos; sin ellos el workflow solo ejecuta pruebas. Los nombres de los campos de la API de Coolify salen de mi conocimiento de la v4, **sin verificar contra tu instancia**.
+
+## 2026-12-18 · fix/fase-2-3 · cierre
+`dotnet test` 168/168 (antes 150); `test:mobile` 47 comprobaciones por ancho (360/390/412) sin fallos; `offline-gym.mjs` correcto. APK **1.6 (versionCode 7)** de release, firmado con tu certificado (SHA-256 `35a06fd3…c764af`), compilado, **sin publicar**. **Parado antes de desplegar.**

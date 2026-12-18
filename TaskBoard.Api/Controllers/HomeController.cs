@@ -40,12 +40,19 @@ public class HomeController(DashboardService dashboard, HomeWidgetService widget
             "gym" => await widgets.GymAsync(userId),
             "habits" => await widgets.HabitsAsync(userId),
             "tasks" => await widgets.TasksAsync(userId, areaId),
-            "plan" => await widgets.PlanAsync(userId),
+            "plan" => await PlanAsync(userId),
             "body" => await widgets.BodyAsync(userId),
             "brain" => await BrainAsync(userId),
             _ => null
         };
         return data is null ? NotFound() : Ok(data);
+    }
+
+    /// <summary>El Plan 2027 y, si la cuenta ve el cerebro, su aviso de semana de descarga.</summary>
+    private async Task<PlanWidgetDto> PlanAsync(int userId)
+    {
+        var plan = await widgets.PlanAsync(userId);
+        return await brain.AllowedAsync(userId) ? plan with { Deload = await notes.DeloadAsync() } : plan;
     }
 
     private async Task<BrainWidgetDto> BrainAsync(int userId)

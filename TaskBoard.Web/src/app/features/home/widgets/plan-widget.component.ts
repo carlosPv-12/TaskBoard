@@ -20,6 +20,13 @@ import { HomeWidget, WidgetPendingComponent } from './home-widget';
           <span><strong>{{ plan.milestonesDone }}/{{ plan.milestonesTotal }}</strong>metas cumplidas</span>
         </div>
       </div>
+      @if (plan.deload; as week) {
+        <p class="deload" role="status">
+          <strong>{{ week.active ? 'Semana de descarga' : 'Descarga ' + (week.daysUntil === 1 ? 'mañana' : 'en ' + week.daysUntil + ' días') }}</strong>
+          {{ range(week.start, week.end) }}
+          @if (size() !== 'S') { · media carga, mitad de series y −10 % de peso }
+        </p>
+      }
       @if (size() === 'L' && plan.dayNote) { <p class="note">{{ plan.dayNote }}</p> }
       @if (areas().length) {
         <h3>Horas esta semana</h3>
@@ -52,6 +59,16 @@ import { HomeWidget, WidgetPendingComponent } from './home-widget';
 export class PlanWidgetComponent extends HomeWidget<PlanData> {
   protected readonly type: WidgetType = 'plan';
   protected readonly areas = computed(() => (this.data()?.areas ?? []).slice(0, this.size() === 'L' ? 8 : 3));
+
+  /** «1–5 mar» (o «28 feb – 4 mar» si cruza de mes). */
+  protected range(start: string, end: string): string {
+    const day = (iso: string) => new Date(iso + 'T12:00:00');
+    const month = (d: Date) => d.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '');
+    const [from, to] = [day(start), day(end)];
+    return from.getMonth() === to.getMonth()
+      ? `${from.getDate()}–${to.getDate()} ${month(to)}`
+      : `${from.getDate()} ${month(from)} – ${to.getDate()} ${month(to)}`;
+  }
 
   /** Sin objetivo, la barra se compara con el área que más lleva. */
   protected width(area: PlanData['areas'][number]): number {

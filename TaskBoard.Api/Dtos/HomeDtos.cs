@@ -26,13 +26,17 @@ public record GymWidgetDto(
     int WeekSessions,
     int WeeklyTarget,
     List<RecentRecordDto> Records,
-    List<ImprovedExerciseDto> Improved);
+    List<ImprovedExerciseDto> Improved,
+    string StreakUnit = "weeks");
 
 public record HabitTodayDto(int Id, string Name, bool Done, int WeekCount, int Target, int Streak, string StreakUnit);
 
 public record PlanAreaDto(string Name, string Color, int Minutes, int GoalMinutes);
 
 public record ExamDto(int TaskId, string Title, DateOnly DueDate, int DaysLeft);
+
+/// <summary>Una semana de descarga: la de ahora (Active) o la que empieza en DaysUntil días.</summary>
+public record DeloadWeekDto(DateOnly Start, DateOnly End, bool Active, int DaysUntil);
 
 public record PlanWidgetDto(
     int Percent,
@@ -42,6 +46,7 @@ public record PlanWidgetDto(
     int MilestonesTotal,
     List<PlanAreaDto> Areas,
     List<ExamDto> Exams,
-    string? DayNote);
+    string? DayNote,
+    DeloadWeekDto? Deload = null);
 
 public record BodyWidgetDto(decimal? WeightKg, DateOnly? Date, decimal? Change30, List<WeightPointDto> Points);

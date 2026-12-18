@@ -23,7 +23,7 @@
             <span class="label">entrenos esta semana</span>
           </div>
           <div class="card">
-            <span class="big">{{ o.streakWeeks }}<small> sem.</small></span>
+            <span class="big">{{ o.streakWeeks }}<small> {{ o.streakUnit === 'days' ? 'días' : 'sem.' }}</small></span>
             <span class="label">racha cumpliendo {{ o.weeklyTarget }} a la semana</span>
           </div>
           <div class="card">

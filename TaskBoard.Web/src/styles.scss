@@ -335,3 +335,8 @@ html {
 input, select, textarea {
   font-size: max(16px, 1em);
 }
+
+/* Panel de un select que nunca debe quedar más estrecho que su campo (ni que unas 200 px) */
+.gym-habit-panel {
+  min-width: min(240px, calc(100vw - 32px));
+}

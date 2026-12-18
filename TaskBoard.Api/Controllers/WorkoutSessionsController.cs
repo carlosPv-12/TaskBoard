@@ -178,16 +178,7 @@ public class WorkoutSessionsController : ControllerBase
             return BadRequest(new { error = "La hora de fin no es válida." });
         }
 
-        var timeline = await BodyWeightTimeline.ForUserAsync(_context, userId);
-
-        session.FinishedAt = finishedAt;
-        session.Status = SessionStatus.Finished;
-        session.SessionRpe = dto.SessionRpe;
-        session.Notes = string.IsNullOrWhiteSpace(dto.Notes) ? null : dto.Notes.Trim();
-        session.BodyWeightKg = timeline.On(session.Date);
-        session.DurationMinutes = Math.Clamp((int)Math.Round((finishedAt - startedAt).TotalMinutes, MidpointRounding.AwayFromZero), 1, 600);
-
-        await HabitAutoCheck.MarkAsync(_context, userId, session.Date);
+        await FinishCoreAsync(session, userId, finishedAt, dto.SessionRpe, dto.Notes);
         await _context.SaveChangesAsync();
 
         return Ok(await SessionSummaryService.BuildAsync(_context, session));
@@ -497,6 +488,176 @@ public class WorkoutSessionsController : ControllerBase
 
         return NoContent();
     }
+
+    /// <summary>Cierra el entreno: hora de fin, duración, peso del día, dureza y el hábito del gimnasio. No guarda.</summary>
+    private async Task FinishCoreAsync(WorkoutSession session, int userId, DateTime finishedAt, int? rpe, string? notes)
+    {
+        var startedAt = session.StartedAt ?? finishedAt;
+        var timeline = await BodyWeightTimeline.ForUserAsync(_context, userId);
+
+        session.FinishedAt = finishedAt;
+        session.Status = SessionStatus.Finished;
+        session.SessionRpe = rpe;
+        session.Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        session.BodyWeightKg = timeline.On(session.Date);
+        session.DurationMinutes = Math.Clamp((int)Math.Round((finishedAt - startedAt).TotalMinutes, MidpointRounding.AwayFromZero), 1, 600);
+
+        await HabitAutoCheck.MarkAsync(_context, userId, session.Date);
+    }
+
+    // PUT /api/workoutsessions/offline/{clientId} -> un entreno apuntado sin conexión, entero e idempotente
+    [HttpPut("offline/{clientId}")]
+    public async Task<ActionResult<WorkoutSessionDto>> SyncOffline(string clientId, OfflineSessionDto dto)
+    {
+        var userId = User.GetUserId();
+        if (!OfflineIdFormat.IsMatch(clientId))
+        {
+            return BadRequest(new { error = "Identificador no válido." });
+        }
+
+        // Ya llegó (se perdió la respuesta, o se reenvía): el resultado es el que ya hay
+        var existing = await _context.WorkoutSessions
+            .Where(s => s.UserId == userId && s.ClientId == clientId)
+            .Select(s => (int?)s.Id)
+            .FirstOrDefaultAsync();
+        if (existing is not null)
+        {
+            var current = (await LoadFullSessionAsync(existing.Value, userId))!;
+            if (current.Status == SessionStatus.Finished)
+            {
+                return Ok(await DetailAsync(current));
+            }
+        }
+
+        var now = DateTime.UtcNow;
+        var today = _clock.Today;
+        if (dto.Date < today.AddDays(-14) || dto.Date > today.AddDays(1))
+        {
+            return BadRequest(new { error = "La fecha del entreno no es válida." });
+        }
+
+        var session = existing is not null
+            ? await LoadFullSessionAsync(existing.Value, userId)
+            : dto.SessionId is { } sessionId ? await LoadFullSessionAsync(sessionId, userId) : null;
+
+        // Ya apuntado como otro entreno sin conexión: este es distinto
+        if (session is { ClientId: not null } && session.ClientId != clientId)
+        {
+            session = null;
+        }
+
+        if (session is { Status: SessionStatus.Finished })
+        {
+            // Terminado desde otro sitio mientras tanto: no se pisa
+            return Ok(await DetailAsync(session));
+        }
+
+        if (session is null)
+        {
+            // Solo puede haber un entreno en curso; uno terminado no molesta
+            if (dto.FinishedAt is null && await _context.WorkoutSessions
+                    .AnyAsync(s => s.UserId == userId && s.Status == SessionStatus.InProgress))
+            {
+                return Conflict(new { error = "Ya tienes un entreno en curso." });
+            }
+
+            session = new WorkoutSession
+            {
+                UserId = userId,
+                Date = dto.Date,
+                StartedAt = Clamp(dto.StartedAt ?? now, now),
+                Status = SessionStatus.InProgress
+            };
+
+            foreach (var routineId in dto.RoutineIds.Distinct())
+            {
+                var routine = await FindOwnedRoutineAsync(routineId, userId);
+                if (routine is null)
+                {
+                    return BadRequest(new { error = "La rutina indicada no existe." });
+                }
+
+                AppendRoutine(session, routine);
+            }
+
+            _context.WorkoutSessions.Add(session);
+        }
+
+        session.ClientId = clientId;
+
+        var wantedIds = dto.Exercises.Select(x => x.ExerciseId).Distinct().ToList();
+        var owned = (await _context.Exercises.AsNoTracking()
+            .Where(e => e.UserId == userId && wantedIds.Contains(e.Id))
+            .ToListAsync()).ToDictionary(e => e.Id);
+
+        var matched = new HashSet<SessionExercise>();
+        foreach (var item in dto.Exercises)
+        {
+            if (!owned.TryGetValue(item.ExerciseId, out var exercise))
+            {
+                return BadRequest(new { error = "El ejercicio indicado no existe." });
+            }
+
+            // El mismo ejercicio puede estar dos veces (dos rutinas): se empareja por orden
+            var target = session.SessionExercises
+                .Where(se => se.ExerciseId == item.ExerciseId && !matched.Contains(se))
+                .OrderBy(se => se.Order)
+                .FirstOrDefault();
+            if (target is null)
+            {
+                target = new SessionExercise
+                {
+                    ExerciseId = item.ExerciseId,
+                    Order = session.SessionExercises.Count == 0 ? 0 : session.SessionExercises.Max(se => se.Order) + 1
+                };
+                session.SessionExercises.Add(target);
+            }
+
+            matched.Add(target);
+
+            // Lo apuntado en el móvil es lo que vale: se deja exactamente esa lista de series
+            _context.WorkoutSets.RemoveRange(target.Sets.ToList());
+            target.Sets.Clear();
+            var number = 1;
+            foreach (var set in item.Sets)
+            {
+                if (ValidateSet(exercise, set) is { } error)
+                {
+                    return BadRequest(new { error });
+                }
+
+                target.Sets.Add(new WorkoutSet
+                {
+                    SetNumber = number++,
+                    Weight = exercise.Type == ExerciseType.Time ? set.Weight
+                        : exercise.LoadMode == LoadMode.RepsOnly ? null
+                        : set.Weight ?? 0,
+                    Reps = set.Reps,
+                    DurationSeconds = set.DurationSeconds,
+                    DistanceKm = set.DistanceKm,
+                    CreatedAt = Clamp(set.CreatedAt ?? now, now)
+                });
+            }
+        }
+
+        if (dto.FinishedAt is { } finished && session.Status == SessionStatus.InProgress)
+        {
+            var startedAt = session.StartedAt ?? finished;
+            await FinishCoreAsync(session, userId, finished < startedAt ? startedAt : Clamp(finished, now), dto.SessionRpe, dto.Notes);
+        }
+
+        await _context.SaveChangesAsync();
+        return Ok(await DetailAsync((await LoadFullSessionAsync(session.Id, userId))!));
+    }
+
+    /// <summary>Un reloj del móvil adelantado no pone nada en el futuro.</summary>
+    private static DateTime Clamp(DateTime value, DateTime now)
+    {
+        var utc = value.Kind == DateTimeKind.Local ? value.ToUniversalTime() : DateTime.SpecifyKind(value, DateTimeKind.Utc);
+        return utc > now ? now : utc;
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex OfflineIdFormat = new("^[A-Za-z0-9-]{8,40}$");
 
     // ── Ayudantes ───────────────────────────────────────────
 

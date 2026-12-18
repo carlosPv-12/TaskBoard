@@ -75,3 +75,14 @@
   font: 400 13px / 1.3 var(--tb-font);
   color: var(--tb-ink-2);
 }
+
+.update-link {
+  display: block;
+  margin: 8px auto 0;
+  padding: 10px 16px;
+  border: 0;
+  background: none;
+  font: 600 14px / 1.3 var(--tb-font);
+  color: var(--mat-sys-primary);
+  cursor: pointer;
+}

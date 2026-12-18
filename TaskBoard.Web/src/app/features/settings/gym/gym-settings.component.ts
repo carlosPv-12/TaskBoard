@@ -23,7 +23,7 @@ import { HabitService } from '../../habits/habit.service';
       <div class="group form">
         <mat-form-field appearance="outline">
           <mat-label>Hábito que se marca al terminar un entreno</mat-label>
-          <mat-select [ngModel]="habitId()" (ngModelChange)="save($event)" [disabled]="loading()">
+          <mat-select panelClass="gym-habit-panel" [ngModel]="habitId()" (ngModelChange)="save($event)" [disabled]="loading()">
             <mat-option [value]="null">Automático (el hábito llamado «Gimnasio»)</mat-option>
             <mat-option [value]="0">Ninguno</mat-option>
             @for (habit of habits(); track habit.id) {
@@ -42,6 +42,10 @@ import { HabitService } from '../../habits/habit.service';
   styles: `
     .form {
       padding: 16px 16px 4px;
+    }
+    /* El campo ocupa el ancho de la tarjeta; el panel del select toma el ancho del campo */
+    mat-form-field {
+      width: 100%;
     }
   `
 })

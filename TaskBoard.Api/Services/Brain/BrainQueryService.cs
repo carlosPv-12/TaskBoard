@@ -16,9 +16,72 @@ public partial class BrainQueryService(AppDbContext context, MadridClock clock)
     public const string LogPath = "01-Estado/Bitacora.md";
     public const string MilestonesPath = "10-Plan-2027/Hitos.md";
     public const string CapturesFolder = "00-Bandeja/Capturas";
+    public const string DeloadPath = "10-Plan-2027/Semanas-de-descarga.md";
+    /// <summary>Con cuántos días de antelación avisa el widget de una semana de descarga.</summary>
+    public const int DeloadNoticeDays = 14;
 
     private static readonly string[] Months =
         ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+    /// <summary>La semana de descarga de hoy o la próxima que empiece pronto; null si no hay ninguna a la vista.</summary>
+    public async Task<DeloadWeekDto?> DeloadAsync()
+    {
+        var content = await context.BrainNotes.AsNoTracking()
+            .Where(n => n.Path == DeloadPath)
+            .Select(n => n.Content)
+            .FirstOrDefaultAsync();
+        return Deload(content, clock.Today);
+    }
+
+    /// <summary>
+    /// Lee la lista «descargas» del encabezado: líneas «- { inicio: 2027-03-01, fin: 2027-03-05 }».
+    /// Las líneas mal escritas se saltan; nunca falla por el formato de la nota.
+    /// </summary>
+    public static DeloadWeekDto? Deload(string? content, DateOnly today)
+    {
+        if (string.IsNullOrEmpty(content)) return null;
+        var lines = content.Replace("\r\n", "\n").Split('\n');
+        if (lines.Length < 2 || lines[0].Trim() != "---") return null;
+        var end = Array.FindIndex(lines, 1, l => l.Trim() == "---");
+        if (end < 0) return null;
+
+        var weeks = new List<(DateOnly Start, DateOnly End)>();
+        foreach (var line in lines[1..end])
+        {
+            var match = DeloadLine().Match(line);
+            if (match.Success
+                && DateOnly.TryParseExact(match.Groups[1].Value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var from)
+                && DateOnly.TryParseExact(match.Groups[2].Value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var to)
+                && to >= from)
+                weeks.Add((from, to));
+        }
+
+        foreach (var (start, finish) in weeks.OrderBy(w => w.Start))
+        {
+            if (finish < today) continue;
+            var days = Math.Max(0, start.DayNumber - today.DayNumber);
+            if (days > DeloadNoticeDays) return null;
+            return new(start, finish, today >= start, days);
+        }
+
+        return null;
+    }
+
+    [GeneratedRegex(@"inicio:\s*(\d{4}-\d{2}-\d{2})\s*,\s*fin:\s*(\d{4}-\d{2}-\d{2})")]
+    private static partial Regex DeloadLine();
+
+    /// <summary>
+    /// Una captura sin procesar: un archivo directo de la bandeja (no de «procesadas/», que es otra carpeta)
+    /// con «estado: pendiente» en el encabezado. El README de la carpeta no es una captura.
+    /// </summary>
+    public static bool IsPendingCapture(string path, string content)
+    {
+        var name = path[(path.LastIndexOf('/') + 1)..];
+        if (name.Equals("README.md", StringComparison.OrdinalIgnoreCase)) return false;
+        var (meta, _) = BrainSynchronizer.Frontmatter(content);
+        return meta.TryGetValue("estado", out var state)
+            && state.Trim('"', '\'', ' ').Equals("pendiente", StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>La ruta limpia, o null si intenta salirse (.., /, \ o codificaciones).</summary>
     public static string? SafePath(string? path)
@@ -86,7 +149,11 @@ public partial class BrainQueryService(AppDbContext context, MadridClock clock)
         var notes = await context.BrainNotes.AsNoTracking()
             .Where(n => wanted.Contains(n.Path))
             .ToDictionaryAsync(n => n.Path, n => BrainSynchronizer.Frontmatter(n.Content).Body.Trim());
-        var pending = await context.BrainNotes.CountAsync(n => n.Folder == CapturesFolder);
+        var inbox = await context.BrainNotes.AsNoTracking()
+            .Where(n => n.Folder == CapturesFolder)
+            .Select(n => new { n.Path, n.Content })
+            .ToListAsync();
+        var pending = inbox.Count(n => IsPendingCapture(n.Path, n.Content));
 
         var now = notes.GetValueOrDefault(NowPath);
         var log = LastEntry(notes.GetValueOrDefault(LogPath));

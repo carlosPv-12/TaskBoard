@@ -30,6 +30,13 @@
         </provider>
     </application>
 
+    <!-- Android 11+: poder ver si hay un reconocedor de voz instalado (dictado de «+ Idea») -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
+
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />

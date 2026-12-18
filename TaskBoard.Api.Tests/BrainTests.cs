@@ -136,6 +136,66 @@ public class BrainTests : IDisposable
     }
 
     [Fact]
+    public async Task Pending_captures_ignore_the_readme_processed_ones_and_files_not_marked_pending()
+    {
+        _github.Files["00-Bandeja/Capturas/README.md"] = "---\nestado: pendiente\n---\nexplicación";
+        _github.Files["00-Bandeja/Capturas/2026-12-17-1000-a.md"] = "---\ntipo: idea\nestado: pendiente\n---\nuna";
+        _github.Files["00-Bandeja/Capturas/2026-12-17-1100-b.md"] = "---\ntipo: idea\nestado: \"Pendiente\"\n---\notra";
+        _github.Files["00-Bandeja/Capturas/2026-12-17-1200-c.md"] = "---\ntipo: idea\nestado: procesada\n---\nya";
+        _github.Files["00-Bandeja/Capturas/2026-12-17-1300-d.md"] = "sin encabezado";
+        _github.Files["00-Bandeja/Capturas/procesadas/2026-12-16-0900-e.md"] = "---\nestado: pendiente\n---\nvieja";
+        await SyncAsync();
+
+        Assert.Equal(2, (await Query().GetStatusAsync()).PendingCaptures);
+
+        _github.Files.Clear();
+        _github.Files["00-Bandeja/Capturas/README.md"] = "# Capturas";
+        await SyncAsync();
+        Assert.Equal(0, (await Query().GetStatusAsync()).PendingCaptures);
+    }
+
+    private const string DeloadNote =
+        "---\ntipo: calendario\ndescargas:\n  - { inicio: 2027-03-01, fin: 2027-03-05 }\n  - { inicio: 2027-04-19, fin: 2027-04-23 }\n  - { inicio: mal, fin: 2027-05-01 }\n---\n# Semanas\n";
+
+    [Theory]
+    [InlineData(2027, 3, 1, true, 0)]   // el primer día
+    [InlineData(2027, 3, 5, true, 0)]   // el último día
+    [InlineData(2027, 2, 20, false, 9)] // avisa con tiempo
+    public void The_deload_week_is_the_current_one_or_the_next_one_that_starts_soon(int y, int m, int d, bool active, int days)
+    {
+        var result = BrainQueryService.Deload(DeloadNote, new DateOnly(y, m, d));
+
+        Assert.NotNull(result);
+        Assert.Equal((active, days), (result.Active, result.DaysUntil));
+        Assert.Equal(new DateOnly(2027, 3, 5), result.End);
+    }
+
+    [Fact]
+    public void Nothing_is_shown_when_the_next_deload_week_is_still_far_away()
+    {
+        Assert.Null(BrainQueryService.Deload(DeloadNote, new DateOnly(2027, 3, 6)));
+        Assert.Null(BrainQueryService.Deload(DeloadNote, new DateOnly(2027, 2, 1)));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("sin encabezado")]
+    [InlineData("---\ndescargas:\n  - { inicio: 2027-03-05, fin: 2027-03-01 }\n---\n")]
+    public void A_missing_or_broken_deload_list_shows_nothing(string? note) =>
+        Assert.Null(BrainQueryService.Deload(note, new DateOnly(2027, 3, 1)));
+
+    [Fact]
+    public async Task The_deload_week_is_read_from_the_synced_note()
+    {
+        _github.Files[BrainQueryService.DeloadPath] = DeloadNote;
+        await SyncAsync();
+        _time.Utc = new DateTime(2027, 2, 25, 9, 0, 0, DateTimeKind.Utc);
+        var week = await Query().DeloadAsync();
+        Assert.Equal((new DateOnly(2027, 3, 1), 4), (week!.Start, week.DaysUntil));
+    }
+
+    [Fact]
     public async Task A_capture_is_a_new_file_with_madrid_time_and_is_not_duplicated()
     {
         var first = await Captures().CaptureAsync(TestDb.Me, "Probar Burp con las APIs de casa ya", "aprendi",

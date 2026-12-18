@@ -51,7 +51,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
             refreshError instanceof SessionGoneError ||
             (refreshError instanceof HttpErrorResponse && refreshError.status === 401);
           if (sessionInvalid) {
-            auth.logout(false);
+            auth.logout(false, refreshError instanceof SessionGoneError ? 'sin-sesion' : 'rechazada');
           }
           return throwError(() => error);
         }),

@@ -168,6 +168,22 @@ $sidebar-width: 248px;
   span { flex: 1 1 100%; }
 }
 
+// ── Aviso de sin conexión (discreto: una línea) ──────────
+.offline-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: var(--tb-panel);
+  color: var(--tb-ink-2);
+  font: 500 13px / 1.4 var(--tb-font);
+
+  mat-icon { flex: none; width: 18px; height: 18px; font-size: 18px; }
+  span { flex: 1; min-width: 0; }
+}
+
 // ── Botón «+ Idea» ──────────────────────────────────────
 .idea {
   position: fixed;

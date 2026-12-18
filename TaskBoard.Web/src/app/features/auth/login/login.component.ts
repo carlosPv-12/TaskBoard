@@ -40,6 +40,9 @@ export class LoginComponent {
   readonly errorMessage = signal<string | null>(null);
   readonly hidePassword = signal(true);
 
+  /** Si la sesión se cerró sola, el motivo (y cuándo): así, si vuelve a pasar, se sabe por qué. */
+  readonly closedNotice = signal<string | null>(this.describeClosure());
+
   readonly form = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required]],
@@ -75,6 +78,15 @@ export class LoginComponent {
         this.errorMessage.set(this.toMessage(error));
       }
     });
+  }
+
+  private describeClosure(): string | null {
+    const closure = this.auth.lastLogoutReason();
+    if (!closure) return null;
+    const when = new Date(closure.at).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    return closure.reason === 'rechazada'
+      ? `Se cerró tu sesión (${when}): el servidor no reconoció la sesión guardada.`
+      : `Se cerró tu sesión (${when}): no había ninguna sesión guardada en este dispositivo.`;
   }
 
   private toMessage(error: HttpErrorResponse): string {

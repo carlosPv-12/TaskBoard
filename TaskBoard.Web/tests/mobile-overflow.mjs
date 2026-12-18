@@ -138,6 +138,7 @@ const dialogs = [
     await p.getByPlaceholder('Busca por nombre o grupo muscular').fill('zzz');
     await p.getByRole('option', { name: /crear ejercicio nuevo/i }).click();
   }],
+  ['ajustes-entreno-desplegable', '/settings/gym', p => p.locator('app-gym-settings mat-form-field').click({ position: { x: 100, y: 25 } })],
   ['dialogo-clasificar', '/gym/exercises', p => p.getByRole('button', { name: /clasificar/i }).first().click()]
 ];
 
@@ -190,6 +191,21 @@ for (const width of WIDTHS) {
   }, auth.data);
   const page = await ctx.newPage();
 
+  // El desplegable de Ajustes → Entreno: el campo ocupa la tarjeta y el panel no es más estrecho que el campo
+  const checkSelectPanel = async (w) => {
+    const m = await page.evaluate(() => {
+      const field = document.querySelector('app-gym-settings mat-form-field').getBoundingClientRect();
+      const card = document.querySelector('app-gym-settings .group').getBoundingClientRect();
+      const panel = document.querySelector('.mat-mdc-select-panel').getBoundingClientRect();
+      const options = [...document.querySelectorAll('.mat-mdc-select-panel mat-option')].map(o => o.scrollWidth > o.clientWidth + 1);
+      return { field: field.width, card: card.width, panel: panel.width, clipped: options.filter(Boolean).length };
+    });
+    const ok = m.field >= m.card - 40 && m.panel >= m.field - 1 && m.panel >= 200 && m.clipped === 0;
+    console.log(`${ok ? 'ok   ' : 'FALLA'} ${w}px desplegable: tarjeta ${Math.round(m.card)}, campo ${Math.round(m.field)}, panel ${Math.round(m.panel)}, opciones cortadas ${m.clipped}`);
+    checked++;
+    if (!ok) failures.push(`${w}px desplegable de Ajustes → Entreno`);
+  };
+
   const check = async (name) => {
     await page.waitForTimeout(900);
     const m = await measure(page);
@@ -199,6 +215,7 @@ for (const width of WIDTHS) {
     console.log(`${bad ? 'FALLA' : 'ok   '} ${width}px ${name}: scrollWidth ${m.scrollWidth} / clientWidth ${m.clientWidth}${bad && m.offenders.length ? '\n        ' + m.offenders.join('\n        ') : ''}`);
     if (bad) failures.push(`${width}px ${name}`);
     if (m.hiddenTabs) { console.log(`FALLA ${width}px ${name}: hay pestañas ocultas`); failures.push(`${width}px ${name} (pestañas)`); }
+    if (name === 'ajustes-entreno-desplegable') await checkSelectPanel(width);
     if (SHOTS && width === 360) await page.screenshot({ path: path.join(SHOTS, `movil-${name}-360.png`), fullPage: false });
   };
 
@@ -211,11 +228,40 @@ for (const width of WIDTHS) {
     await page.goto(BASE + url);
     await page.waitForTimeout(700);
     // Solo «editar rutina» no abre diálogo: rellena el editor de la propia página
-    const opened = { 'rutina-editar': 'app-routine-builder .edit-note', 'inicio-edicion': '.grid.editing', 'dialogo-idea': '.mat-bottom-sheet-container', 'cerebro-buscar': '.result' }[name] ?? '.mat-mdc-dialog-container';
+    const opened = { 'rutina-editar': 'app-routine-builder .edit-note', 'inicio-edicion': '.grid.editing', 'dialogo-idea': '.mat-bottom-sheet-container', 'cerebro-buscar': '.result', 'ajustes-entreno-desplegable': '.mat-mdc-select-panel' }[name] ?? '.mat-mdc-dialog-container';
     try { await open(page); await page.waitForSelector(opened, { timeout: 4000 }); }
     catch { console.log(`salta ${width}px ${name}: no se pudo abrir`); continue; }
     await check(name);
   }
+  // Versión en Ajustes
+  await page.goto(BASE + '/settings');
+  await page.waitForTimeout(700);
+  const version = await page.locator('.version').innerText();
+  checked++;
+  if (!/^TaskBoard \d+\.\d+ · web$/.test(version.trim())) { console.log(`FALLA ${width}px versión en Ajustes: «${version}»`); failures.push(`${width}px versión`); }
+  else console.log(`ok   ${width}px versión en Ajustes: ${version.trim()}`);
+
+  // Dictado: con una API de voz de mentira, el botón del micrófono añade el texto dictado
+  const voice = await ctx.newPage();
+  await voice.addInitScript(() => {
+    const Fake = class {
+      start() { setTimeout(() => { this.onresult({ results: [[{ transcript: 'comprar pilas para el mando' }]] }); this.onend(); }, 50); }
+      stop() {}
+    };
+    window.SpeechRecognition = Fake;
+    window.webkitSpeechRecognition = Fake;
+  });
+  await voice.route(/api\/workoutsessions\/active/i, r => r.fulfill({ status: 204 }));
+  await voice.goto(BASE + '/home');
+  await voice.getByRole('button', { name: 'Apuntar una idea' }).click();
+  await voice.getByRole('button', { name: 'Dictar' }).click();
+  checked++;
+  try {
+    await voice.waitForFunction(() => document.querySelector('app-capture-sheet textarea')?.value.includes('comprar pilas'), null, { timeout: 4000 });
+    console.log(`ok   ${width}px dictado: el texto dictado llega a la idea`);
+  } catch { console.log(`FALLA ${width}px dictado`); failures.push(`${width}px dictado`); }
+  await voice.close();
+
   await ctx.close();
 }
 
