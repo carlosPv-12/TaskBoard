@@ -85,7 +85,7 @@ El APK queda en `android/app/build/outputs/apk/debug/`. **No uses `npm run build
 
 ### Publicar una versión
 
-1. En `android/app/build.gradle`, sube `versionCode` (**siempre** mayor que el anterior) y `versionName`. Commit.
+1. En `android/app/build.gradle`, sube `versionCode` (**siempre** mayor que el anterior) y `versionName`, y pon la misma versión en `TaskBoard.Web/src/environments/version.ts` (`APP_VERSION`). El script se niega a compilar si no coinciden. Commit.
 2. Desde la raíz del repositorio:
    ```powershell
    .\scripts\publicar-apk.ps1

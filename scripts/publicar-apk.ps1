@@ -3,7 +3,7 @@
   Compila el APK de release y lo publica en TaskBoard.
 .DESCRIPTION
   Necesita TASKBOARD_PUBLISH_TOKEN (token con el permiso «Publicar la app», Ajustes -> Conexiones)
-  y android\keystore.properties relleno. Antes, sube versionCode en android\app\build.gradle.
+  y android\keystore.properties relleno. Antes, sube versionCode y versionName en android\app\build.gradle y APP_VERSION en src\environments\version.ts (el script comprueba que coincidan).
 .EXAMPLE
   .\scripts\publicar-apk.ps1
 #>
@@ -29,6 +29,15 @@ $android = Join-Path $web 'android'
 $gradle = Get-Content (Join-Path $android 'app\build.gradle') -Raw
 if ($gradle -notmatch '(?m)^\s*versionCode\s+(\d+)') { throw 'No encuentro versionCode en build.gradle.' }
 $code = [int]$Matches[1]
+
+# La web y el APK tienen que decir lo mismo: version.ts (lo que ve Ajustes en la web) y versionName de Gradle
+if ($gradle -notmatch '(?m)^\s*versionName\s+"([^"]+)"') { throw 'No encuentro versionName en build.gradle.' }
+$gradleName = $Matches[1]
+$webVersionFile = Get-Content (Join-Path $web 'src\environments\version.ts') -Raw
+if ($webVersionFile -notmatch "APP_VERSION\s*=\s*'([^']+)'") { throw 'No encuentro APP_VERSION en src\environments\version.ts.' }
+if ($Matches[1] -ne $gradleName) {
+    throw "La versión no coincide: version.ts dice $($Matches[1]) y build.gradle dice $gradleName. Ponlas igual."
+}
 $published = (Invoke-RestMethod "$Url/api/app/version").versionCode
 if ($code -le $published) {
     throw "El versionCode $code no es mayor que el publicado ($published). Súbelo en android\app\build.gradle."
@@ -55,6 +64,9 @@ finally {
 $output = Join-Path $android 'app\build\outputs\apk\release'
 $element = (Get-Content (Join-Path $output 'output-metadata.json') -Raw | ConvertFrom-Json).elements[0]
 $apk = Join-Path $output $element.outputFile
+if ($element.versionName -ne $gradleName -or $element.versionCode -ne $code) {
+    throw "El APK generado es la $($element.versionName) ($($element.versionCode)) y se esperaba la $gradleName ($code)."
+}
 Write-Host "Subiendo la versión $($element.versionName) (versionCode $($element.versionCode)) a $Url..."
 
 try {
